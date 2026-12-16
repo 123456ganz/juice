@@ -31,7 +31,7 @@ export function OverviewSection({
       <section className="relative flex min-h-[calc(100vh-4.5rem)] w-full flex-col justify-between">
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-center px-6 py-16 lg:px-16">
           <div className="max-w-xl">
-            <div className="mb-5 font-mono-num text-xs font-medium uppercase tracking-[0.26em] text-[#F5B942]">
+            <div className="mb-5 font-mono-num text-xs font-medium uppercase tracking-[0.26em] text-[#F5C400]">
               Juice · Zero-Knowledge Launch Engine · BNB Chain
             </div>
 
@@ -52,7 +52,7 @@ export function OverviewSection({
               <button
                 type="button"
                 onClick={() => onNavigate('launch')}
-                className="violet-pill-glow inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] px-7 py-3.5 text-sm font-semibold tracking-wide text-white transition hover:brightness-110"
+                className="juice-pill-glow inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#FFE14D] via-[#F5C400] to-[#F0B90B] px-7 py-3.5 text-sm font-bold tracking-wide text-[#050506] transition hover:brightness-105"
               >
                 LAUNCH STUDIO
                 <ArrowRight className="h-4 w-4" />
@@ -61,27 +61,27 @@ export function OverviewSection({
               <button
                 type="button"
                 onClick={() => onNavigate('nym')}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-zinc-200 backdrop-blur-md transition hover:border-violet-400/50 hover:text-white"
+                className="inline-flex items-center gap-2 rounded-full border border-[#F5C400]/25 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-zinc-200 backdrop-blur-md transition hover:border-[#F5C400]/65 hover:text-[#FFE14D]"
               >
                 NYM ROUTING
-                <ArrowUpRight className="h-4 w-4 text-zinc-400" />
+                <ArrowUpRight className="h-4 w-4 text-[#F5C400]" />
               </button>
             </div>
 
             {/* Minimal Live Telemetry Line */}
             <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono-num text-xs text-zinc-500">
               <span className="inline-flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#FFE14D]" />
                 {zkReady ? 'Groth16 WASM Ready' : 'Loading Circuit'}
               </span>
               <span className="inline-flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#F5B942]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F0B90B]" />
                 BSC Testnet Live · 10/10 Tests Passing
               </span>
               <span className="inline-flex items-center gap-2">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    nymConnected ? 'bg-cyan-400 animate-pulse' : 'bg-zinc-500'
+                    nymConnected ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'
                   }`}
                 />
                 {nymConnected ? 'Nym Mixnet Active' : 'Zero-VPS Mixnet'}
@@ -106,9 +106,9 @@ export function OverviewSection({
                 key={opt.id}
                 type="button"
                 onClick={() => onSculptureModeChange(opt.id)}
-                className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? 'bg-violet-600 text-white shadow-[0_0_20px_rgba(124,58,237,0.55)]'
+                    ? 'bg-[#F5C400] text-[#050506] shadow-[0_0_22px_rgba(240,185,11,0.5)]'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
@@ -129,7 +129,7 @@ export function OverviewSection({
 
           {/* Right-Aligned Editorial Copy */}
           <div className="lg:col-span-6">
-            <div className="font-mono-num text-xs font-medium uppercase tracking-[0.26em] text-violet-400">
+            <div className="font-mono-num text-xs font-medium uppercase tracking-[0.26em] text-[#F5C400]">
               Native OpenFourCore · Slot 3 + Slot 5
             </div>
 
@@ -219,14 +219,14 @@ export function OverviewSection({
                 key={item.page}
                 type="button"
                 onClick={() => onNavigate(item.page)}
-                className="obsidian-glass group flex flex-col justify-between rounded-2xl p-7 text-left transition duration-300 hover:-translate-y-1 hover:border-violet-400/45"
+                className="obsidian-glass group flex flex-col justify-between rounded-2xl p-7 text-left transition duration-300 hover:-translate-y-1 hover:border-[#F5C400]/50"
               >
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="font-mono-num text-[11px] tracking-[0.2em] text-zinc-500">
                       {item.kicker}
                     </span>
-                    <Icon className="h-5 w-5 text-zinc-400 transition group-hover:text-violet-400" />
+                    <Icon className="h-5 w-5 text-zinc-400 transition group-hover:text-[#F5C400]" />
                   </div>
                   <h3 className="mt-5 font-display text-xl font-semibold text-white">
                     {item.title}
@@ -234,7 +234,7 @@ export function OverviewSection({
                   <p className="mt-2.5 text-sm leading-relaxed text-zinc-400">{item.desc}</p>
                 </div>
 
-                <div className="mt-7 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-violet-300 transition group-hover:translate-x-1 group-hover:text-white">
+                <div className="mt-7 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F5C400] transition group-hover:translate-x-1 group-hover:text-[#FFE14D]">
                   Open
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>

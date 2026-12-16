@@ -7,9 +7,9 @@ export function ArchitectureAuditPanel() {
   return (
     <div className="w-full">
       {/* Full-Width Header Band */}
-      <div className="w-full border-b border-white/[0.08] bg-[#07070D]/60 backdrop-blur-md">
+      <div className="w-full border-b border-white/[0.08] bg-[#09090B]/70 backdrop-blur-md">
         <div className="mx-auto w-full max-w-[1440px] px-6 py-10 lg:px-14">
-          <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-violet-300">
+          <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-[#F5C400]">
             Solidity 0.8.24 · viaIR: true · 10/10 Hardhat Security Tests Passing
           </div>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
@@ -26,7 +26,7 @@ export function ArchitectureAuditPanel() {
       <div className="w-full border-b border-white/[0.08]">
         <div className="mx-auto w-full max-w-[1440px] px-6 py-12 lg:px-14">
           <div className="mb-6 flex items-center gap-2.5">
-            <Layers className="h-5 w-5 text-violet-300" />
+            <Layers className="h-5 w-5 text-[#F5C400]" />
             <h2 className="font-display text-xl font-semibold text-white">
               Native OpenFour 6-Slot Module Architecture
             </h2>
@@ -55,13 +55,13 @@ export function ArchitectureAuditPanel() {
                 key={m.slot}
                 className={`rounded-xl border p-5 ${
                   m.custom
-                    ? 'border-violet-400/45 bg-violet-500/[0.06]'
-                    : 'border-white/[0.08] bg-[#0A0A12]/75 backdrop-blur-md'
+                    ? 'border-[#F5C400]/45 bg-[#F0B90B]/[0.07]'
+                    : 'border-white/[0.08] bg-[#0D0D10]/85 backdrop-blur-md'
                 }`}
               >
                 <div
                   className={`font-mono-num text-xs font-medium ${
-                    m.custom ? 'text-violet-300' : 'text-zinc-500'
+                    m.custom ? 'text-[#FFE14D]' : 'text-zinc-500'
                   }`}
                 >
                   {m.slot}
@@ -72,14 +72,14 @@ export function ArchitectureAuditPanel() {
             ))}
           </div>
 
-          <div className="mt-6 rounded-xl border border-white/[0.08] bg-[#0A0A12]/75 backdrop-blur-md p-5 font-mono-num text-xs leading-relaxed text-zinc-300 sm:text-sm">
+          <div className="mt-6 rounded-xl border border-white/[0.08] bg-[#0D0D10]/85 backdrop-blur-md p-5 font-mono-num text-xs leading-relaxed text-zinc-300 sm:text-sm">
             <span className="text-white">Browser WASM</span> (Circom Groth16 + Nym mix-fetch)
             <span className="text-zinc-600"> → </span>
-            <span className="text-violet-300">OpenFourCore.buy(..., proof)</span>
+            <span className="text-[#F5C400]">OpenFourCore.buy(..., proof)</span>
             <span className="text-zinc-600"> → </span>
             <span className="text-white">ZKPrivacyTradeModule.evaluate()</span>
             <span className="text-zinc-600"> → </span>
-            <span className="text-violet-300">ZKPrivacyCustomData.afterHook()</span>
+            <span className="text-[#FFE14D]">ZKPrivacyCustomData.afterHook()</span>
           </div>
 
           {DEPLOYED.deployed && (
@@ -92,7 +92,7 @@ export function ArchitectureAuditPanel() {
                   href={`${DEPLOYED.explorerBaseUrl}/address/${DEPLOYED.contracts.launchHub}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-mono-num text-xs text-white hover:text-violet-300"
+                  className="inline-flex items-center gap-1 font-mono-num text-xs text-white hover:text-[#FFE14D]"
                 >
                   Open BSCScan Testnet <ExternalLink className="h-3 w-3" />
                 </a>
@@ -111,10 +111,10 @@ export function ArchitectureAuditPanel() {
                     href={`${DEPLOYED.explorerBaseUrl}/address/${c.addr}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-black/40 px-3 py-2 text-zinc-300 transition hover:border-violet-400/40 hover:text-white"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-black/40 px-3 py-2 text-zinc-300 transition hover:border-[#F5C400]/45 hover:text-white"
                   >
                     <span className="truncate">{c.label}</span>
-                    <span className="shrink-0 text-violet-300">
+                    <span className="shrink-0 text-[#F5C400]">
                       {c.addr ? `${c.addr.slice(0, 8)}...` : '—'}
                     </span>
                   </a>
@@ -129,13 +129,13 @@ export function ArchitectureAuditPanel() {
       <div className="w-full border-b border-white/[0.08]">
         <div className="mx-auto w-full max-w-[1440px] px-6 py-12 lg:px-14">
           <div className="mb-6 flex items-center gap-2.5">
-            <ShieldCheck className="h-5 w-5 text-violet-300" />
+            <ShieldCheck className="h-5 w-5 text-[#F5C400]" />
             <h2 className="font-display text-xl font-semibold text-white">
               Privacy &amp; Threat Model Matrix
             </h2>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0A0A12]/75 backdrop-blur-md">
+          <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0D0D10]/85 backdrop-blur-md">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-white/[0.08] text-xs uppercase tracking-wider text-zinc-500">
@@ -147,7 +147,7 @@ export function ArchitectureAuditPanel() {
               <tbody className="divide-y divide-white/[0.06] text-zinc-300">
                 <tr>
                   <td className="px-6 py-4 font-semibold text-white">Main Holder Wallet</td>
-                  <td className="px-6 py-4 font-medium text-violet-300">100% Private</td>
+                  <td className="px-6 py-4 font-medium text-[#FFE14D]">100% Private</td>
                   <td className="px-6 py-4 text-zinc-400">
                     Groth16 verifies Poseidon Merkle membership against public{' '}
                     <code className="font-mono-num text-zinc-200">merkleRoot</code>
@@ -155,7 +155,7 @@ export function ArchitectureAuditPanel() {
                 </tr>
                 <tr>
                   <td className="px-6 py-4 font-semibold text-white">Exact 4STOCK Balance</td>
-                  <td className="px-6 py-4 font-medium text-violet-300">100% Private</td>
+                  <td className="px-6 py-4 font-medium text-[#FFE14D]">100% Private</td>
                   <td className="px-6 py-4 text-zinc-400">
                     Only claimed tier floor (<code className="font-mono-num text-zinc-200">minThreshold</code>)
                     is revealed via <code className="font-mono-num">GreaterEqThan(64)</code>
@@ -179,7 +179,7 @@ export function ArchitectureAuditPanel() {
                 </tr>
                 <tr>
                   <td className="px-6 py-4 font-semibold text-white">RPC IP Correlation</td>
-                  <td className="px-6 py-4 font-medium text-violet-300">Shielded (Nym 3-Hop)</td>
+                  <td className="px-6 py-4 font-medium text-[#FFE14D]">Shielded (Nym 3-Hop)</td>
                   <td className="px-6 py-4 text-zinc-400">
                     Port-443 RPC routed through <code className="font-mono-num text-zinc-200">mixFetch</code>{' '}
                     + CSP &amp; fail-closed Leak Guard
@@ -195,7 +195,7 @@ export function ArchitectureAuditPanel() {
       <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 divide-y divide-white/[0.08] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
         <div className="p-6 lg:p-14">
           <div className="mb-4 flex items-center gap-2.5">
-            <GitCompare className="h-5 w-5 text-violet-300" />
+            <GitCompare className="h-5 w-5 text-[#F5C400]" />
             <h2 className="font-display text-xl font-semibold text-white">
               Prior Work vs What Is New &amp; Labels
             </h2>
@@ -209,7 +209,7 @@ export function ArchitectureAuditPanel() {
               <code className="font-mono-num text-xs">@nymproject/mix-fetch@3.1.2</code>.
             </li>
             <li>
-              <strong className="text-violet-300">100% New Built Here:</strong>{' '}
+              <strong className="text-[#F5C400]">100% New Built Here:</strong>{' '}
               <code className="font-mono-num text-xs text-zinc-200">eligibility.circom</code>,{' '}
               <code className="font-mono-num text-xs text-zinc-200">ZKPrivacyTradeModule.sol</code>,{' '}
               <code className="font-mono-num text-xs text-zinc-200">ZKPrivacyCustomData.sol</code>,

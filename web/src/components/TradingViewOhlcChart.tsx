@@ -72,7 +72,7 @@ function aggregateRealOhlc(
     const t = 1797373100 as UTCTimestamp;
     return {
       candles: [{ time: t, open: fallbackPrice, high: fallbackPrice, low: fallbackPrice, close: fallbackPrice }],
-      volumes: [{ time: t, value: 0, color: 'rgba(139, 92, 246, 0.35)' }],
+      volumes: [{ time: t, value: 0, color: 'rgba(240, 185, 11, 0.38)' }],
       areas: [{ time: t, value: fallbackPrice }],
     };
   }
@@ -204,8 +204,8 @@ export function TradingViewOhlcChart({
       width: el.clientWidth || 680,
       height: 340,
       layout: {
-        background: { type: ColorType.Solid, color: '#07070D' },
-        textColor: '#9CA3AF',
+        background: { type: ColorType.Solid, color: '#09090B' },
+        textColor: '#A1A1AA',
         fontFamily: 'JetBrains Mono, monospace',
         fontSize: 11,
         attributionLogo: true,
@@ -217,12 +217,12 @@ export function TradingViewOhlcChart({
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: {
-          color: 'rgba(167, 139, 250, 0.45)',
-          labelBackgroundColor: '#7C3AED',
+          color: 'rgba(245, 196, 0, 0.45)',
+          labelBackgroundColor: '#D98A00',
         },
         horzLine: {
-          color: 'rgba(167, 139, 250, 0.45)',
-          labelBackgroundColor: '#7C3AED',
+          color: 'rgba(245, 196, 0, 0.45)',
+          labelBackgroundColor: '#D98A00',
         },
       },
       rightPriceScale: {
@@ -259,9 +259,9 @@ export function TradingViewOhlcChart({
             priceFormat,
           })
         : chart.addSeries(AreaSeries, {
-            lineColor: '#A78BFA',
-            topColor: 'rgba(139, 92, 246, 0.35)',
-            bottomColor: 'rgba(139, 92, 246, 0.02)',
+            lineColor: '#F5C400',
+            topColor: 'rgba(240, 185, 11, 0.35)',
+            bottomColor: 'rgba(240, 185, 11, 0.02)',
             lineWidth: 2,
             priceFormat,
           });
@@ -332,7 +332,7 @@ export function TradingViewOhlcChart({
   const bullish = hud.close >= hud.open;
 
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#07070D]/90 p-4 sm:p-5 backdrop-blur-md">
+    <div className="rounded-2xl border border-white/[0.08] bg-[#0B0B0D]/90 p-4 sm:p-5 backdrop-blur-md">
       {/* Top Toolbar */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -342,7 +342,7 @@ export function TradingViewOhlcChart({
               onClick={() => setChartType('ohlc')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                 chartType === 'ohlc'
-                  ? 'bg-violet-600 text-white'
+                  ? 'bg-[#F0B90B] text-[#050506]'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -353,7 +353,7 @@ export function TradingViewOhlcChart({
               onClick={() => setChartType('area')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                 chartType === 'area'
-                  ? 'bg-violet-600 text-white'
+                  ? 'bg-[#F0B90B] text-[#050506]'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -386,7 +386,7 @@ export function TradingViewOhlcChart({
         <div className="flex items-center gap-2.5">
           <span
             className={`font-mono-num text-[10px] font-semibold ${
-              isPublicPhase ? 'text-emerald-300' : 'text-violet-300'
+              isPublicPhase ? 'text-emerald-300' : 'text-[#F5C400]'
             }`}
           >
             {isPublicPhase ? 'PUBLIC' : 'ZK PRIVATE'}
@@ -396,7 +396,7 @@ export function TradingViewOhlcChart({
           </span>
           <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-violet-500 to-[#F5B942]"
+              className="h-full rounded-full bg-gradient-to-r from-[#D98A00] to-[#FFE14D]"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -420,7 +420,7 @@ export function TradingViewOhlcChart({
             C <span className={bullish ? 'text-[#26a69a]' : 'text-[#ef5350]'}>{hud.close.toFixed(6)}</span>
           </span>
           <span className="text-zinc-500">
-            Vol <span className="text-violet-300">{hud.volume.toFixed(2)} vBNB</span>
+            Vol <span className="text-[#F5C400]">{hud.volume.toFixed(2)} vBNB</span>
           </span>
         </div>
         <span className="text-[10px] text-zinc-500">TradingView Lightweight Charts™</span>
@@ -429,7 +429,7 @@ export function TradingViewOhlcChart({
       {/* Real TradingView Lightweight Charts Mount */}
       <div
         ref={containerRef}
-        className="w-full overflow-hidden rounded-xl border border-white/[0.06] bg-[#07070D]"
+        className="w-full overflow-hidden rounded-xl border border-white/[0.06] bg-[#09090B]"
         style={{ minHeight: 340 }}
       />
     </div>

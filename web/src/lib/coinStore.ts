@@ -21,9 +21,9 @@ function xmlEscape(text: string): string {
 }
 
 function makeSvgLogo(bg1: string, bg2: string, accent: string, glyph: string): string {
-  const c1 = SAFE_HEX_COLOR.test(bg1) ? bg1 : '#1E1038';
-  const c2 = SAFE_HEX_COLOR.test(bg2) ? bg2 : '#090714';
-  const ac = SAFE_HEX_COLOR.test(accent) ? accent : '#A78BFA';
+  const c1 = SAFE_HEX_COLOR.test(bg1) ? bg1 : '#2A1D08';
+  const c2 = SAFE_HEX_COLOR.test(bg2) ? bg2 : '#09090B';
+  const ac = SAFE_HEX_COLOR.test(accent) ? accent : '#F5C400';
   const safeGlyph = xmlEscape((glyph || 'JC').replace(/[^A-Za-z0-9$Ø]/g, '').slice(0, 2) || 'JC');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
     <defs>
@@ -40,11 +40,11 @@ function makeSvgLogo(bg1: string, bg2: string, accent: string, glyph: string): s
 }
 
 export const LOGO_PRESETS: { id: string; label: string; dataUrl: string }[] = [
-  { id: 'juice-gold', label: 'Juice Gold', dataUrl: makeSvgLogo('#2A1D08', '#0D0818', '#F5B942', 'JC') },
-  { id: 'violet-prism', label: 'Violet Prism', dataUrl: makeSvgLogo('#1E1038', '#090714', '#A78BFA', '4S') },
-  { id: 'cyber-dragon', label: 'Cyber Dragon', dataUrl: makeSvgLogo('#2E0F24', '#0A0710', '#F472B6', 'DR') },
+  { id: 'juice-gold', label: 'Juice Gold', dataUrl: makeSvgLogo('#2A1D08', '#09090B', '#F5C400', 'JC') },
+  { id: 'bnb-prism', label: 'BNB Amber', dataUrl: makeSvgLogo('#322004', '#09090B', '#FFE14D', '4S') },
+  { id: 'obsidian-gold', label: 'Obsidian Gold', dataUrl: makeSvgLogo('#18181B', '#050506', '#F0B90B', 'BN') },
   { id: 'emerald-zk', label: 'Emerald ZK', dataUrl: makeSvgLogo('#092820', '#060C0B', '#34D399', 'ZK') },
-  { id: 'cyan-nym', label: 'Cyan Mix', dataUrl: makeSvgLogo('#092230', '#060B10', '#22D3EE', 'NM') },
+  { id: 'crimson-flame', label: 'Amber Flame', dataUrl: makeSvgLogo('#2E1409', '#0A0706', '#FB923C', '🔥') },
   { id: 'obsidian-x', label: 'Obsidian X', dataUrl: makeSvgLogo('#18181B', '#050507', '#FAFAFA', 'Ø') },
 ];
 

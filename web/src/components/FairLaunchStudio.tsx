@@ -597,7 +597,7 @@ export function FairLaunchStudio({
   return (
     <div className="w-full">
       {/* Top Launchpad Bar */}
-      <div className="w-full border-b border-white/[0.08] bg-[#07070D]/75 backdrop-blur-md">
+      <div className="w-full border-b border-white/[0.08] bg-[#09090B]/75 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-4 lg:px-14">
           <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-white/12 bg-black/55 p-1">
             <button
@@ -605,7 +605,7 @@ export function FairLaunchStudio({
               onClick={() => setStudioView('discover')}
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
                 studioView === 'discover'
-                  ? 'bg-violet-600 text-white shadow-[0_0_20px_rgba(124,58,237,0.45)]'
+                  ? 'bg-[#F5C400] text-[#050506] shadow-[0_0_20px_rgba(240,185,11,0.42)]'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -617,7 +617,7 @@ export function FairLaunchStudio({
               onClick={() => setStudioView('terminal')}
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
                 studioView === 'terminal'
-                  ? 'bg-violet-600 text-white shadow-[0_0_20px_rgba(124,58,237,0.45)]'
+                  ? 'bg-[#F5C400] text-[#050506] shadow-[0_0_20px_rgba(240,185,11,0.42)]'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -629,7 +629,7 @@ export function FairLaunchStudio({
               onClick={() => setStudioView('create')}
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
                 studioView === 'create'
-                  ? 'bg-violet-600 text-white shadow-[0_0_20px_rgba(124,58,237,0.45)]'
+                  ? 'bg-[#F5C400] text-[#050506] shadow-[0_0_20px_rgba(240,185,11,0.42)]'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -646,7 +646,7 @@ export function FairLaunchStudio({
               disabled={chainLoading}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 font-mono-num text-[11px] text-zinc-300 hover:border-white/25 hover:text-white"
             >
-              <RefreshCw className={`h-3 w-3 ${chainLoading ? 'animate-spin text-violet-300' : 'text-emerald-400'}`} />
+              <RefreshCw className={`h-3 w-3 ${chainLoading ? 'animate-spin text-[#F5C400]' : 'text-emerald-400'}`} />
               {latestBlock ? `BSC #${latestBlock.toLocaleString()}` : 'Syncing BSC...'}
             </button>
 
@@ -731,7 +731,7 @@ export function FairLaunchStudio({
             <button
               type="button"
               onClick={() => setStudioView('create')}
-              className="violet-pill-glow inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110"
+              className="juice-pill-glow inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FFE14D] via-[#F5C400] to-[#F0B90B] px-6 py-3 text-sm font-bold text-[#050506] transition hover:brightness-105"
             >
               <Rocket className="h-4 w-4" />
               Deploy New Coin
@@ -746,14 +746,14 @@ export function FairLaunchStudio({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search on-chain coin name, symbol, or 0x address..."
-                className="w-full rounded-full border border-white/12 bg-[#0A0A12]/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none focus:border-violet-400"
+                className="w-full rounded-full border border-white/12 bg-[#0D0D10]/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none focus:border-[#F5C400]"
               />
             </div>
           </div>
 
           {chainLoading && launches.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-20 text-sm text-zinc-400">
-              <Loader2 className="h-5 w-5 animate-spin text-violet-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-[#F5C400]" />
               Loading live on-chain launches from BSC Testnet...
             </div>
           ) : (
@@ -766,7 +766,7 @@ export function FairLaunchStudio({
                 return (
                   <div
                     key={coin.tokenAddress}
-                    className="obsidian-glass group flex flex-col justify-between rounded-2xl p-6 transition duration-300 hover:-translate-y-0.5 hover:border-violet-400/45"
+                    className="obsidian-glass group flex flex-col justify-between rounded-2xl p-6 transition duration-300 hover:-translate-y-0.5 hover:border-[#F5C400]/50"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3">
@@ -781,7 +781,7 @@ export function FairLaunchStudio({
                               {coin.name}
                             </h3>
                             <div className="mt-0.5 flex items-center gap-2 font-mono-num text-xs">
-                              <span className="font-semibold text-violet-300">${coin.symbol}</span>
+                              <span className="font-semibold text-[#F5C400]">${coin.symbol}</span>
                               <span className="text-zinc-600">·</span>
                               <span className="text-zinc-400">{coin.trades.length} on-chain txs</span>
                             </div>
@@ -812,7 +812,7 @@ export function FairLaunchStudio({
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-violet-500 to-[#F5B942]"
+                            className="h-full rounded-full bg-gradient-to-r from-[#D98A00] to-[#FFE14D]"
                             style={{ width: `${Math.max(1, progress)}%` }}
                           />
                         </div>
@@ -824,7 +824,7 @@ export function FairLaunchStudio({
                         href={`${DEPLOYED.explorerBaseUrl}/address/${coin.tokenAddress}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono-num text-[11px] text-zinc-400 hover:text-violet-300"
+                        className="inline-flex items-center gap-1 font-mono-num text-[11px] text-zinc-400 hover:text-[#F5C400]"
                       >
                         {coin.tokenAddress.slice(0, 8)}...{coin.tokenAddress.slice(-4)}{' '}
                         <ExternalLink className="h-3 w-3" />
@@ -855,7 +855,7 @@ export function FairLaunchStudio({
           {!activeLaunch ? (
             chainLoading ? (
               <div className="flex items-center justify-center gap-2 py-24 text-sm text-zinc-400">
-                <Loader2 className="h-5 w-5 animate-spin text-violet-400" />
+                <Loader2 className="h-5 w-5 animate-spin text-[#F5C400]" />
                 Syncing live contracts from BSC Testnet...
               </div>
             ) : (
@@ -892,7 +892,7 @@ export function FairLaunchStudio({
                             <option
                               key={c.tokenAddress}
                               value={c.tokenAddress.toLowerCase()}
-                              className="bg-[#0A0A12] text-white"
+                              className="bg-[#0D0D10] text-white"
                             >
                               {c.name} (${c.symbol})
                             </option>
@@ -921,7 +921,7 @@ export function FairLaunchStudio({
                           href={`${DEPLOYED.explorerBaseUrl}/address/${activeLaunch.tokenAddress}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-violet-300 hover:underline"
+                          className="inline-flex items-center gap-1 text-[#F5C400] hover:underline"
                         >
                           BSCScan <ExternalLink className="h-3 w-3" />
                         </a>
@@ -959,7 +959,7 @@ export function FairLaunchStudio({
                       {activeLaunch.isPublicPhase ? (
                         <Unlock className="h-3.5 w-3.5 text-emerald-400" />
                       ) : (
-                        <Lock className="h-3.5 w-3.5 text-violet-300" />
+                        <Lock className="h-3.5 w-3.5 text-[#F5C400]" />
                       )}
                       {activeLaunch.isPublicPhase ? 'Phase: Public' : 'Phase: ZK Private'}
                     </span>
@@ -997,7 +997,7 @@ export function FairLaunchStudio({
                         onClick={() => setTerminalDrawer(tab.id)}
                         className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                           terminalDrawer === tab.id
-                            ? 'bg-violet-600 text-white shadow-[0_0_16px_rgba(124,58,237,0.45)]'
+                            ? 'bg-[#F5C400] text-[#050506] shadow-[0_0_16px_rgba(240,185,11,0.4)]'
                             : 'text-zinc-400 hover:bg-white/[0.05] hover:text-white'
                         }`}
                       >
@@ -1008,7 +1008,7 @@ export function FairLaunchStudio({
 
                   {/* TAB 1: REAL ON-CHAIN TRADES */}
                   {terminalDrawer === 'trades' && (
-                    <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0A0A12]/80">
+                    <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0D0D10]/80">
                       {activeLaunch.trades.length === 0 ? (
                         <div className="py-12 text-center text-sm text-zinc-500">
                           No on-chain trades recorded in recent blocks yet. Execute a real BSC
@@ -1053,7 +1053,7 @@ export function FairLaunchStudio({
                                     href={`${DEPLOYED.explorerBaseUrl}/tx/${tr.txHash}`}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-violet-300 hover:underline"
+                                    className="inline-flex items-center gap-1 text-[#F5C400] hover:underline"
                                   >
                                     {tr.txHash.slice(0, 8)}... <ExternalLink className="h-3 w-3" />
                                   </a>
@@ -1069,7 +1069,7 @@ export function FairLaunchStudio({
                   {/* TAB 2: REAL ON-CHAIN HOLDERS */}
                   {terminalDrawer === 'holders' && (
                     <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A12]/80 px-4 py-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0D0D10]/80 px-4 py-3 text-xs">
                         <span className="text-zinc-400">
                           On-Chain Supply:{' '}
                           <strong className="font-mono-num text-white">
@@ -1081,7 +1081,7 @@ export function FairLaunchStudio({
                         </span>
                       </div>
 
-                      <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0A0A12]/80">
+                      <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0D0D10]/80">
                         <table className="w-full text-left text-xs">
                           <thead>
                             <tr className="border-b border-white/[0.08] font-mono-num text-[10px] uppercase tracking-wider text-zinc-500">
@@ -1101,7 +1101,7 @@ export function FairLaunchStudio({
                                     href={`${DEPLOYED.explorerBaseUrl}/address/${h.address}`}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-white hover:text-violet-300"
+                                    className="inline-flex items-center gap-1 text-white hover:text-[#F5C400]"
                                   >
                                     {h.address.slice(0, 10)}...{h.address.slice(-6)}
                                     <ExternalLink className="h-3 w-3 text-zinc-500" />
@@ -1114,7 +1114,7 @@ export function FairLaunchStudio({
                                         ? 'bg-white/[0.08] text-zinc-300'
                                         : h.isConnectedWallet
                                           ? 'bg-emerald-500/20 text-emerald-300'
-                                          : 'bg-violet-500/15 text-violet-300'
+                                          : 'bg-[#F0B90B]/15 text-[#F5C400]'
                                     }`}
                                   >
                                     {h.isVault
@@ -1140,7 +1140,7 @@ export function FairLaunchStudio({
 
                   {/* TAB 3: REAL ON-CHAIN TOKEN & MODULE INFO */}
                   {terminalDrawer === 'info' && (
-                    <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0A0A12]/80 p-5">
+                    <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0D0D10]/80 p-5">
                       <div className="flex items-start gap-4 border-b border-white/[0.08] pb-4">
                         <img
                           src={logoFor(activeLaunch)}
@@ -1178,7 +1178,7 @@ export function FairLaunchStudio({
                                   href={`${DEPLOYED.explorerBaseUrl}/address/${row.val}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="shrink-0 text-violet-300 hover:underline"
+                                  className="shrink-0 text-[#F5C400] hover:underline"
                                 >
                                   <ExternalLink className="h-3.5 w-3.5" />
                                 </a>
@@ -1217,9 +1217,9 @@ export function FairLaunchStudio({
                         lastBuyer={connectedWallet || activeLaunch.creator}
                       />
 
-                      <div className="rounded-xl border border-violet-400/25 bg-[#0A0A12]/85 p-4">
+                      <div className="rounded-xl border border-[#F5C400]/30 bg-[#0D0D10]/85 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-300">
+                          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F5C400]">
                             <ShieldAlert className="h-4 w-4" />
                             Live On-Chain OpenFour Attack Lab (Real BSC Testnet eth_call)
                           </div>
@@ -1258,7 +1258,7 @@ export function FairLaunchStudio({
                             type="button"
                             disabled={defenseProbing !== null}
                             onClick={() => runLiveDefenseProbe('sell_lock')}
-                            className="rounded-full border border-violet-400/35 bg-violet-500/10 px-3.5 py-1.5 text-xs font-semibold text-violet-200 transition hover:bg-violet-500/20 disabled:opacity-50"
+                            className="rounded-full border border-[#F5C400]/35 bg-[#F0B90B]/10 px-3.5 py-1.5 text-xs font-semibold text-[#FFE14D] transition hover:bg-[#F0B90B]/20 disabled:opacity-50"
                           >
                             {defenseProbing === 'sell_lock'
                               ? 'Probing BSC Testnet...'
@@ -1304,10 +1304,10 @@ export function FairLaunchStudio({
                   {terminalDrawer === 'privacy' && (
                     <div className="space-y-4">
                       {/* Live On-Chain Wallet Privacy Hygiene Score */}
-                      <div className="rounded-xl border border-white/[0.08] bg-[#0A0A12]/85 p-4">
+                      <div className="rounded-xl border border-white/[0.08] bg-[#0D0D10]/85 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
-                            <Activity className="h-4 w-4 text-violet-300" />
+                            <Activity className="h-4 w-4 text-[#F5C400]" />
                             <span className="text-xs font-semibold uppercase tracking-wider text-white">
                               Live Stealth Hygiene Check (BSC Testnet Nonce Audit)
                             </span>
@@ -1358,7 +1358,7 @@ export function FairLaunchStudio({
                                 <button
                                   type="button"
                                   onClick={onGoToNym}
-                                  className="text-violet-300 hover:underline"
+                                  className="text-[#F5C400] hover:underline"
                                 >
                                   Activate Nym →
                                 </button>
@@ -1369,7 +1369,7 @@ export function FairLaunchStudio({
                       </div>
 
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A12]/80 p-4">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0D0D10]/80 p-4">
                           <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
                             <Eye className="h-4 w-4" /> Public on BSCScan
                           </div>
@@ -1390,15 +1390,15 @@ export function FairLaunchStudio({
                             </div>
                             <div className="flex justify-between gap-2">
                               <dt className="text-zinc-500">Nullifier Hash</dt>
-                              <dd className="font-mono-num text-violet-300">
+                              <dd className="font-mono-num text-[#F5C400]">
                                 {currentProof ? `${currentProof.nullifierHash.slice(0, 14)}...` : '—'}
                               </dd>
                             </div>
                           </dl>
                         </div>
 
-                        <div className="rounded-xl border border-violet-400/25 bg-violet-500/[0.05] p-4">
-                          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-300">
+                        <div className="rounded-xl border border-[#F5C400]/30 bg-[#F0B90B]/[0.05] p-4">
+                          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F5C400]">
                             <EyeOff className="h-4 w-4" /> Hidden Forever (0% On-Chain)
                           </div>
                           <dl className="space-y-2 text-xs">
@@ -1419,7 +1419,7 @@ export function FairLaunchStudio({
                                   <button
                                     type="button"
                                     onClick={onGoToNym}
-                                    className="font-medium text-violet-300 hover:underline"
+                                    className="font-medium text-[#F5C400] hover:underline"
                                   >
                                     Enable Nym →
                                   </button>
@@ -1472,7 +1472,7 @@ export function FairLaunchStudio({
                               {activeLaunch.symbol}
                             </strong>
                             {!activeLaunch.isPublicPhase && (
-                              <span className="ml-2 text-violet-300">
+                              <span className="ml-2 text-[#F5C400]">
                                 (Cap: {activeLaunch.tierCaps[selectedTier - 1] ?? 3} vBNB)
                               </span>
                             )}
@@ -1484,7 +1484,7 @@ export function FairLaunchStudio({
                           min="0.05"
                           value={buyAmountVbnb}
                           onChange={(e) => setBuyAmountVbnb(e.target.value)}
-                          className="w-full rounded-xl border border-white/12 bg-[#0A0A12] px-4 py-3 font-mono-num text-base font-semibold text-white outline-none focus:border-violet-400"
+                          className="w-full rounded-xl border border-white/12 bg-[#0D0D10] px-4 py-3 font-mono-num text-base font-semibold text-white outline-none focus:border-[#F5C400]"
                         />
                         <div className="mt-2 grid grid-cols-4 gap-1.5">
                           {['0.1', '0.25', '0.5', '1.0'].map((preset) => (
@@ -1492,7 +1492,7 @@ export function FairLaunchStudio({
                               key={preset}
                               type="button"
                               onClick={() => setBuyAmountVbnb(preset)}
-                              className="rounded-lg border border-white/10 bg-white/[0.03] py-1.5 font-mono-num text-xs text-zinc-300 hover:border-violet-400/50 hover:text-white"
+                              className="rounded-lg border border-white/10 bg-white/[0.03] py-1.5 font-mono-num text-xs text-zinc-300 hover:border-[#F5C400]/55 hover:text-[#FFE14D]"
                             >
                               {preset} vBNB
                             </button>
@@ -1502,9 +1502,9 @@ export function FairLaunchStudio({
 
                       {/* Real On-Chain Groth16 ZK Shield */}
                       {!activeLaunch.isPublicPhase && (
-                        <div className="space-y-3.5 rounded-2xl border border-violet-400/25 bg-violet-500/[0.04] p-4">
+                        <div className="space-y-3.5 rounded-2xl border border-[#F5C400]/30 bg-[#F0B90B]/[0.05] p-4">
                           <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 font-mono-num text-xs font-semibold text-violet-300">
+                            <span className="inline-flex items-center gap-1.5 font-mono-num text-xs font-semibold text-[#F5C400]">
                               <Lock className="h-3.5 w-3.5" /> GROTH16 ZK SHIELD (ON-CHAIN)
                             </span>
                             {currentProof && (
@@ -1525,10 +1525,10 @@ export function FairLaunchStudio({
                                   setSelectedHolderId(e.target.value);
                                   setCurrentProof(null);
                                 }}
-                                className="w-full rounded-lg border border-white/12 bg-[#07070D] px-2.5 py-2 text-xs text-white outline-none"
+                                className="w-full rounded-lg border border-white/12 bg-[#09090B] px-2.5 py-2 text-xs text-white outline-none"
                               >
                                 {(snapshot?.holders ?? []).map((h) => (
-                                  <option key={h.id} value={h.id} className="bg-[#07070D]">
+                                  <option key={h.id} value={h.id} className="bg-[#09090B]">
                                     {h.label.replace(' (Synthetic Demo)', '')} ({h.holdingBalance.toLocaleString()})
                                   </option>
                                 ))}
@@ -1545,10 +1545,10 @@ export function FairLaunchStudio({
                                   setSelectedTier(Number(e.target.value));
                                   setCurrentProof(null);
                                 }}
-                                className="w-full rounded-lg border border-white/12 bg-[#07070D] px-2.5 py-2 text-xs text-white outline-none"
+                                className="w-full rounded-lg border border-white/12 bg-[#09090B] px-2.5 py-2 text-xs text-white outline-none"
                               >
                                 {(snapshot?.tiers ?? []).map((t) => (
-                                  <option key={t.tier} value={t.tier} className="bg-[#07070D]">
+                                  <option key={t.tier} value={t.tier} className="bg-[#09090B]">
                                     T{t.tier} (≥{t.minThreshold.toLocaleString()}) ·{' '}
                                     {(activeLaunch.tierFeesBps[t.tier - 1] / 100).toFixed(2)}%
                                   </option>
@@ -1557,7 +1557,7 @@ export function FairLaunchStudio({
                             </div>
                           </div>
 
-                          <div className="rounded-lg border border-white/[0.06] bg-[#07070D] px-3 py-2 font-mono-num text-[11px] text-zinc-300">
+                          <div className="rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2 font-mono-num text-[11px] text-zinc-300">
                             Bound Buyer:{' '}
                             <span className="text-white">
                               {connectedWallet
@@ -1570,7 +1570,7 @@ export function FairLaunchStudio({
                             type="button"
                             disabled={isProving || !snapshot}
                             onClick={handleGenerateProof}
-                            className="violet-pill-glow flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                            className="juice-pill-glow flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFE14D] via-[#F5C400] to-[#F0B90B] py-2.5 text-xs font-bold text-[#050506] transition hover:brightness-105 disabled:opacity-50"
                           >
                             <Cpu className={`h-3.5 w-3.5 ${isProving ? 'animate-spin' : ''}`} />
                             {isProving ? 'Generating Groth16 Proof (WASM)...' : '1. Generate Groth16 ZK Proof'}
@@ -1597,7 +1597,7 @@ export function FairLaunchStudio({
                     </>
                   ) : (
                     <div className="space-y-4">
-                      <div className="rounded-xl border border-white/[0.08] bg-[#0A0A12] p-4">
+                      <div className="rounded-xl border border-white/[0.08] bg-[#0D0D10] p-4">
                         <div className="flex items-center justify-between text-xs text-zinc-400">
                           <span>Your On-Chain Balance</span>
                           <span className="font-mono-num font-semibold text-white">
@@ -1670,7 +1670,7 @@ export function FairLaunchStudio({
                 <img
                   src={newLogoUrl}
                   alt="Logo Preview"
-                  className="h-20 w-20 rounded-2xl border border-violet-400/40 object-cover"
+                  className="h-20 w-20 rounded-2xl border border-[#F5C400]/45 object-cover"
                 />
                 <div className="space-y-2.5">
                   <div>
@@ -1684,7 +1684,7 @@ export function FairLaunchStudio({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white hover:border-violet-400 hover:bg-white/10"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white hover:border-[#F5C400] hover:bg-white/10"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       Upload Logo (PNG / JPG / WEBP)
@@ -1698,7 +1698,7 @@ export function FairLaunchStudio({
                         onClick={() => setNewLogoUrl(preset.dataUrl)}
                         className={`rounded-xl border p-0.5 transition ${
                           newLogoUrl === preset.dataUrl
-                            ? 'border-violet-400 ring-2 ring-violet-500/40'
+                            ? 'border-[#F5C400] ring-2 ring-[#F0B90B]/45'
                             : 'border-white/10 hover:border-white/30'
                         }`}
                       >
@@ -1722,7 +1722,7 @@ export function FairLaunchStudio({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g. Obsidian 4STOCK"
-                  className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/80 px-4 py-3 text-sm text-white outline-none focus:border-violet-400"
+                  className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/80 px-4 py-3 text-sm text-white outline-none focus:border-[#F5C400]"
                 />
               </div>
               <div>
@@ -1732,7 +1732,7 @@ export function FairLaunchStudio({
                   value={newSymbol}
                   onChange={(e) => setNewSymbol(e.target.value)}
                   placeholder="e.g. o4STK"
-                  className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/80 px-4 py-3 font-mono-num text-sm uppercase text-white outline-none focus:border-violet-400"
+                  className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/80 px-4 py-3 font-mono-num text-sm uppercase text-white outline-none focus:border-[#F5C400]"
                 />
               </div>
             </div>
@@ -1744,7 +1744,7 @@ export function FairLaunchStudio({
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="Describe your OpenFour ZK-private token launch..."
-                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/80 px-4 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/80 px-4 py-2.5 text-sm text-white outline-none focus:border-[#F5C400]"
               />
             </div>
 
@@ -1757,7 +1757,7 @@ export function FairLaunchStudio({
                   type="number"
                   value={newSupply}
                   onChange={(e) => setNewSupply(e.target.value)}
-                  className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/80 px-4 py-3 font-mono-num text-sm text-white outline-none focus:border-violet-400"
+                  className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/80 px-4 py-3 font-mono-num text-sm text-white outline-none focus:border-[#F5C400]"
                 />
               </div>
               <div>
@@ -1768,7 +1768,7 @@ export function FairLaunchStudio({
                   type="number"
                   value={newWindowMins}
                   onChange={(e) => setNewWindowMins(e.target.value)}
-                  className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/80 px-4 py-3 font-mono-num text-sm text-white outline-none focus:border-violet-400"
+                  className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/80 px-4 py-3 font-mono-num text-sm text-white outline-none focus:border-[#F5C400]"
                 />
               </div>
             </div>
@@ -1786,7 +1786,7 @@ export function FairLaunchStudio({
                     step="0.1"
                     value={t.val}
                     onChange={(e) => t.set(e.target.value)}
-                    className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/80 px-3 py-2.5 font-mono-num text-sm text-white outline-none focus:border-violet-400"
+                    className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/80 px-3 py-2.5 font-mono-num text-sm text-white outline-none focus:border-[#F5C400]"
                   />
                 </div>
               ))}
@@ -1796,7 +1796,7 @@ export function FairLaunchStudio({
               type="button"
               disabled={creatingLaunch || !snapshot}
               onClick={handleDeployRealCoin}
-              className="violet-pill-glow inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] px-7 py-3.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              className="juice-pill-glow inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FFE14D] via-[#F5C400] to-[#F0B90B] px-7 py-3.5 text-sm font-bold text-[#050506] transition hover:brightness-105 disabled:opacity-50"
             >
               <Rocket className="h-4 w-4" />
               {creatingLaunch
@@ -1837,13 +1837,13 @@ export function FairLaunchStudio({
                   <img
                     src={newLogoUrl}
                     alt="Preview"
-                    className="h-16 w-16 rounded-2xl border border-violet-400/40 object-cover"
+                    className="h-16 w-16 rounded-2xl border border-[#F5C400]/45 object-cover"
                   />
                   <div>
                     <h3 className="font-display text-xl font-bold text-white">
                       {newName || 'Your Coin Name'}
                     </h3>
-                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-violet-300">
+                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#F5C400]">
                       ${(newSymbol || 'TICKER').toUpperCase()}
                     </div>
                   </div>

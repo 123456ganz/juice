@@ -213,9 +213,9 @@ export function AnonymousClubPanel({
   return (
     <div className="w-full">
       {/* Full-Width Header Band */}
-      <div className="w-full border-b border-white/[0.08] bg-[#07070D]/60 backdrop-blur-md">
+      <div className="w-full border-b border-white/[0.08] bg-[#09090B]/70 backdrop-blur-md">
         <div className="mx-auto w-full max-w-[1440px] px-6 py-10 lg:px-14">
-          <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-violet-300">
+          <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-[#F5C400]">
             Selective-Disclosure Portfolio Proof · Live BSC Testnet Epoch #{clubEpoch}
           </div>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
@@ -233,7 +233,7 @@ export function AnonymousClubPanel({
         {/* Left: Claim Pass + Holographic Anonymous Whale Card */}
         <div className="space-y-6 p-6 lg:col-span-7 lg:p-14">
           <div className="flex items-center gap-2.5">
-            <Award className="h-5 w-5 text-violet-300" />
+            <Award className="h-5 w-5 text-[#F5C400]" />
             <h2 className="font-display text-xl font-semibold text-white">
               Generate Shareable Anonymous Proof Card
             </h2>
@@ -250,10 +250,10 @@ export function AnonymousClubPanel({
                   setHolderId(e.target.value);
                   setClubProof(null);
                 }}
-                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 text-sm text-white backdrop-blur-md outline-none focus:border-violet-400"
+                className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/85 px-4 py-3 text-sm text-white backdrop-blur-md outline-none focus:border-[#F5C400]"
               >
                 {(snapshot?.holders ?? []).map((h) => (
-                  <option key={h.id} value={h.id} className="bg-[#0A0A12]">
+                  <option key={h.id} value={h.id} className="bg-[#0D0D10]">
                     {h.label.replace(' (Synthetic Demo)', '')} ({h.holdingBalance.toLocaleString()} pts)
                   </option>
                 ))}
@@ -275,15 +275,15 @@ export function AnonymousClubPanel({
                   setMinThreshold(Number(e.target.value));
                   setClubProof(null);
                 }}
-                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 text-sm text-white backdrop-blur-md outline-none focus:border-violet-400"
+                className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/85 px-4 py-3 text-sm text-white backdrop-blur-md outline-none focus:border-[#F5C400]"
               >
-                <option value={100} className="bg-[#0A0A12]">
+                <option value={100} className="bg-[#0D0D10]">
                   Bronze Club · Prove Basket ≥ 100
                 </option>
-                <option value={1000} className="bg-[#0A0A12]">
+                <option value={1000} className="bg-[#0D0D10]">
                   Silver Club · Prove Basket ≥ 1,000
                 </option>
-                <option value={10000} className="bg-[#0A0A12]">
+                <option value={10000} className="bg-[#0D0D10]">
                   Whale 4STOCK VIP · Prove Basket ≥ 10,000
                 </option>
               </select>
@@ -315,7 +315,7 @@ export function AnonymousClubPanel({
                   setFreshClaimant(e.target.value);
                   setClubProof(null);
                 }}
-                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 font-mono-num text-sm text-white backdrop-blur-md outline-none focus:border-violet-400"
+                className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/85 px-4 py-3 font-mono-num text-sm text-white backdrop-blur-md outline-none focus:border-[#F5C400]"
               />
             </div>
 
@@ -330,10 +330,10 @@ export function AnonymousClubPanel({
                   setClubProof(null);
                   setClaimTxHash(null);
                 }}
-                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 font-mono-num text-sm text-white outline-none focus:border-violet-400"
+                className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/85 px-4 py-3 font-mono-num text-sm text-white outline-none focus:border-[#F5C400]"
               >
                 {DEFAULT_EPOCHS.map((ep) => (
-                  <option key={ep} value={ep} className="bg-[#0A0A12]">
+                  <option key={ep} value={ep} className="bg-[#0D0D10]">
                     Epoch #{ep}
                   </option>
                 ))}
@@ -346,7 +346,7 @@ export function AnonymousClubPanel({
               type="button"
               disabled={proving || !snapshot}
               onClick={handleGenerateClubPass}
-              className="violet-pill-glow inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              className="juice-pill-glow inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FFE14D] via-[#F5C400] to-[#F0B90B] px-6 py-3 text-sm font-bold text-[#050506] transition hover:brightness-105 disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
               {proving ? 'Generating Proof Card...' : '1. Generate Anonymous Whale Card'}
@@ -385,14 +385,14 @@ export function AnonymousClubPanel({
 
           {/* Shareable Holographic Metallic Anonymous Whale Card */}
           {clubProof && (
-            <div className="relative overflow-hidden rounded-2xl border border-violet-400/40 bg-gradient-to-br from-[#141024] via-[#0B0B14] to-[#1A1320] p-6 shadow-[0_20px_60px_-20px_rgba(124,58,237,0.55)]">
+            <div className="relative overflow-hidden rounded-2xl border border-[#F5C400]/45 bg-gradient-to-br from-[#1B1508] via-[#0B0B0D] to-[#1A1305] p-6 shadow-[0_20px_60px_-20px_rgba(240,185,11,0.45)]">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-violet-500/20 blur-3xl"
+                className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#F5C400]/20 blur-3xl"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-[#F5B942]/15 blur-3xl"
+                className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-amber-600/20 blur-3xl"
               />
 
               <div className="relative z-10">
@@ -418,7 +418,7 @@ export function AnonymousClubPanel({
                 <div className="mt-5 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
                   {tierTitle}
                 </div>
-                <div className="mt-1 font-mono-num text-xs text-violet-300">
+                <div className="mt-1 font-mono-num text-xs text-[#FFE14D]">
                   SELECTIVE DISCLOSURE · PROVEN HOLDINGS ≥ {clubProof.minThreshold.toLocaleString()} PTS
                 </div>
 
@@ -443,7 +443,7 @@ export function AnonymousClubPanel({
         <div className="space-y-5 p-6 lg:col-span-5 lg:p-10">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <SearchCheck className="h-5 w-5 text-violet-300" />
+              <SearchCheck className="h-5 w-5 text-[#F5C400]" />
               <h2 className="font-display text-lg font-semibold text-white">
                 Third-Party Proof Verifier
               </h2>
@@ -452,14 +452,14 @@ export function AnonymousClubPanel({
               <button
                 type="button"
                 onClick={() => setPastedJson(serializeShareBundle(clubProof))}
-                className="inline-flex items-center gap-1 text-xs font-medium text-violet-300 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#F5C400] hover:underline"
               >
                 <Copy className="h-3 w-3" /> Load Card JSON
               </button>
             )}
           </div>
 
-          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A12]/75 p-4 backdrop-blur-md">
+          <div className="rounded-xl border border-white/[0.08] bg-[#0D0D10]/85 p-4 backdrop-blur-md">
             <div className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
               Cross-Scope Unlinkability Check
             </div>
@@ -472,7 +472,7 @@ export function AnonymousClubPanel({
               </div>
               <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
                 <span className="text-zinc-500">Club Nullifier</span>
-                <span className="text-violet-300">
+                <span className="text-[#F5C400]">
                   {clubProof ? `${clubProof.nullifierHash.slice(0, 14)}...` : 'Generate on left'}
                 </span>
               </div>
@@ -488,7 +488,7 @@ export function AnonymousClubPanel({
               value={pastedJson}
               onChange={(e) => setPastedJson(e.target.value)}
               placeholder='Generate a Whale Card on the left or paste any Juice Groth16 JSON bundle here to verify...'
-              className="w-full rounded-xl border border-white/12 bg-[#07070D] p-3 font-mono-num text-[11px] text-zinc-200 outline-none focus:border-violet-400"
+              className="w-full rounded-xl border border-white/12 bg-[#09090B] p-3 font-mono-num text-[11px] text-zinc-200 outline-none focus:border-[#F5C400]"
             />
           </div>
 

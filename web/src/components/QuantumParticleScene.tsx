@@ -86,7 +86,7 @@ export function QuantumParticleScene({ pageMode, manualMode }: QuantumParticleSc
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setClearColor(0x040407, 1);
+    renderer.setClearColor(0x050506, 1);
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -107,13 +107,12 @@ export function QuantumParticleScene({ pageMode, manualMode }: QuantumParticleSc
     const scales = new Float32Array(PARTICLE_COUNT);
     const phases = new Float32Array(PARTICLE_COUNT);
 
-    // Multi-spectral luminous palette inspired by Panel 2 ("Unlock collective wisdom.")
-    const cGold = new THREE.Color('#F5B942');
-    const cAmber = new THREE.Color('#FB923C');
-    const cViolet = new THREE.Color('#8B5CF6');
-    const cMagenta = new THREE.Color('#EC4899');
-    const cCyan = new THREE.Color('#22D3EE');
-    const cWhite = new THREE.Color('#F8FAFC');
+    // Liquid BNB Gold & Warm Amber obsidian palette matching the Juice logo
+    const cDeepAmber = new THREE.Color('#B45309');
+    const cAmber = new THREE.Color('#D98A00');
+    const cGold = new THREE.Color('#F0B90B');
+    const cBrightYellow = new THREE.Color('#FFE14D');
+    const cWarmWhite = new THREE.Color('#FFFBEB');
     const tmpColor = new THREE.Color();
 
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
@@ -174,17 +173,17 @@ export function QuantumParticleScene({ pageMode, manualMode }: QuantumParticleSc
       currentPos[i3 + 1] = domePos[i3 + 1];
       currentPos[i3 + 2] = domePos[i3 + 2];
 
-      // Luminous spectral color gradient based on 3D dome angle & height
+      // Molten BNB gold gradient based on 3D dome angle & height
       const band = (ny + 1) * 0.5;
       const radial = Math.atan2(nz, nx);
       if (band < 0.34) {
-        tmpColor.copy(cGold).lerp(cAmber, (i % 10) / 10);
-      } else if (band < 0.68) {
-        tmpColor.copy(cViolet).lerp(radial > 0 ? cMagenta : cCyan, 0.42);
+        tmpColor.copy(cDeepAmber).lerp(cAmber, (i % 10) / 10);
+      } else if (band < 0.7) {
+        tmpColor.copy(cGold).lerp(radial > 0 ? cBrightYellow : cAmber, 0.45);
       } else {
-        tmpColor.copy(cCyan).lerp(cViolet, 0.55);
+        tmpColor.copy(cBrightYellow).lerp(cGold, 0.35);
       }
-      if (i % 19 === 0) tmpColor.lerp(cWhite, 0.55);
+      if (i % 16 === 0) tmpColor.lerp(cWarmWhite, 0.65);
 
       colors[i3] = tmpColor.r;
       colors[i3 + 1] = tmpColor.g;
@@ -223,9 +222,9 @@ export function QuantumParticleScene({ pageMode, manualMode }: QuantumParticleSc
     const diamondGeo = new THREE.OctahedronGeometry(0.32, 0);
     const diamondEdges = new THREE.EdgesGeometry(diamondGeo);
     const diamondMat = new THREE.LineBasicMaterial({
-      color: 0xf5b942,
+      color: 0xf5c400,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.5,
     });
     const diamond = new THREE.LineSegments(diamondEdges, diamondMat);
     diamond.position.set(-2.9, 2.15, 0.5);

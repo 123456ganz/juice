@@ -7,12 +7,12 @@
 }
 
 :root {
-  --bg-void: #040407;
-  --bg-surface: rgba(11, 11, 18, 0.72);
-  --border-hairline: rgba(255, 255, 255, 0.09);
-  --violet: #7c3aed;
-  --violet-bright: #a78bfa;
-  --gold-warm: #f5b942;
+  --bg-void: #050506;
+  --bg-surface: rgba(14, 14, 17, 0.78);
+  --border-hairline: rgba(245, 196, 0, 0.14);
+  --juice-gold: #f0b90b;
+  --juice-bright: #ffe14d;
+  --juice-amber: #d98a00;
 }
 
 html {
@@ -37,22 +37,24 @@ body {
 }
 
 .obsidian-glass {
-  background: rgba(10, 10, 17, 0.68);
+  background: rgba(12, 12, 14, 0.76);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.juice-pill-glow,
 .violet-pill-glow {
   box-shadow:
-    0 0 0 1px rgba(167, 139, 250, 0.35),
-    0 10px 35px -8px rgba(124, 58, 237, 0.65);
+    0 0 0 1px rgba(255, 225, 77, 0.42),
+    0 10px 35px -8px rgba(240, 185, 11, 0.58);
 }
 
+.juice-pill-glow:hover,
 .violet-pill-glow:hover {
   box-shadow:
-    0 0 0 1px rgba(196, 181, 253, 0.55),
-    0 14px 42px -6px rgba(139, 92, 246, 0.8);
+    0 0 0 1px rgba(255, 236, 128, 0.65),
+    0 14px 44px -6px rgba(245, 196, 0, 0.78);
 }
 
 /* Custom sleek scrollbar */
@@ -61,12 +63,12 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #040407;
+  background: #050506;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(139, 92, 246, 0.3);
+  background: rgba(240, 185, 11, 0.34);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(167, 139, 250, 0.55);
+  background: rgba(255, 225, 77, 0.62);
 }

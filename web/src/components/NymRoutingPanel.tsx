@@ -152,10 +152,10 @@ export function NymRoutingPanel({
   return (
     <div className="w-full">
       {/* Full-Width Header Band */}
-      <div className="w-full border-b border-white/[0.08] bg-[#07070D]/60 backdrop-blur-md">
+      <div className="w-full border-b border-white/[0.08] bg-[#09090B]/70 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-end justify-between gap-6 px-6 py-10 lg:px-14">
           <div>
-            <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-violet-300">
+            <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-[#F5C400]">
               @nymproject/mix-fetch@3.1.2 · Zero VPS · Port 443 Compliant
             </div>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
@@ -234,13 +234,13 @@ export function NymRoutingPanel({
                 onClick={handleRunIpEcho}
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50"
               >
-                {runningEcho ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5 text-violet-300" />}
+                {runningEcho ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5 text-[#F5C400]" />}
                 Run IP Echo Test
               </button>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A12]/75 backdrop-blur-md p-5">
+              <div className="rounded-xl border border-white/[0.08] bg-[#0D0D10]/85 backdrop-blur-md p-5">
                 <div className="text-xs text-zinc-500">Direct Clearnet IP</div>
                 <div className="mt-2 font-mono-num text-xl font-semibold text-zinc-200">
                   {ipEcho?.directIp ?? '—'}
@@ -251,8 +251,8 @@ export function NymRoutingPanel({
                     : 'Baseline fetch'}
                 </div>
               </div>
-              <div className="rounded-xl border border-violet-400/30 bg-violet-500/[0.06] p-5">
-                <div className="text-xs text-violet-300">Nym Mixnet Exit IP</div>
+              <div className="rounded-xl border border-[#F5C400]/35 bg-[#F0B90B]/[0.07] p-5">
+                <div className="text-xs text-[#FFE14D]">Nym Mixnet Exit IP</div>
                 <div className="mt-2 font-mono-num text-xl font-semibold text-white">
                   {ipEcho?.mixnetIp ?? '—'}
                 </div>
@@ -344,7 +344,7 @@ export function NymRoutingPanel({
         <div className="mx-auto w-full max-w-[1440px] px-6 py-12 lg:px-14">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="font-mono-num text-xs uppercase tracking-widest text-violet-300">
+              <div className="font-mono-num text-xs uppercase tracking-widest text-[#F5C400]">
                 Part 4 · Live Latency Benchmark
               </div>
               <h2 className="mt-1 font-display text-2xl font-semibold text-white">
@@ -393,7 +393,7 @@ export function NymRoutingPanel({
                   },
                 ]
             ).map((f) => (
-              <div key={f.flowName} className="rounded-xl border border-white/[0.08] bg-[#0A0A12]/75 backdrop-blur-md p-6">
+              <div key={f.flowName} className="rounded-xl border border-white/[0.08] bg-[#0D0D10]/85 backdrop-blur-md p-6">
                 <div className="text-sm font-semibold text-white">{f.flowName}</div>
                 <div className="mt-1 font-mono-num text-xs text-zinc-500">{f.rpcMethod}</div>
                 <div className="mt-4 font-display text-3xl font-semibold text-white">
@@ -424,7 +424,7 @@ export function NymRoutingPanel({
           </h2>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0A0A12]/75 backdrop-blur-md">
+        <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0D0D10]/85 backdrop-blur-md">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-white/[0.08] text-xs uppercase tracking-wider text-zinc-500">
@@ -439,7 +439,7 @@ export function NymRoutingPanel({
                   bsc-testnet-rpc.publicnode.com:443
                 </td>
                 <td className="px-6 py-4">
-                  <span className="rounded-full bg-violet-500/15 px-3 py-1 font-mono-num text-xs text-violet-300">
+                  <span className="rounded-full bg-[#F0B90B]/15 px-3 py-1 font-mono-num text-xs text-[#FFE14D]">
                     mixnet
                   </span>
                 </td>
@@ -452,7 +452,7 @@ export function NymRoutingPanel({
                   api.ipify.org / icanhazip.com
                 </td>
                 <td className="px-6 py-4">
-                  <span className="rounded-full bg-violet-500/15 px-3 py-1 font-mono-num text-xs text-violet-300">
+                  <span className="rounded-full bg-[#F0B90B]/15 px-3 py-1 font-mono-num text-xs text-[#FFE14D]">
                     mixnet + base
                   </span>
                 </td>

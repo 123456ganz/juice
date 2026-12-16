@@ -119,8 +119,8 @@ export default function HomePage() {
       />
       <CustomCursor />
 
-      {/* Ultra-Minimal Floating Obsidian Navbar (Panel 2 Aesthetic) */}
-      <header className="sticky top-0 z-50 w-full border-b border-white/[0.06] bg-[#040407]/70 backdrop-blur-xl">
+      {/* Ultra-Minimal Floating Obsidian Navbar */}
+      <header className="sticky top-0 z-50 w-full border-b border-[#F5C400]/[0.1] bg-[#050506]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] w-full max-w-[1440px] items-center justify-between gap-4 px-6 lg:px-16">
           {/* Geometric Juice Brand */}
           <button
@@ -155,7 +155,7 @@ export default function HomePage() {
                   <span className="relative py-1">
                     {item.label}
                     {active && (
-                      <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-violet-400 to-[#F5B942]" />
+                      <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-[#FFE14D] to-[#D98A00]" />
                     )}
                   </span>
                 </button>
@@ -163,12 +163,12 @@ export default function HomePage() {
             })}
           </nav>
 
-          {/* Right Violet Pill CTA */}
+          {/* Right Gold Pill CTA */}
           <div className="flex shrink-0 items-center gap-3">
             <button
               type="button"
               onClick={handleConnectWallet}
-              className="violet-pill-glow inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] px-5 py-2 text-xs font-semibold tracking-wider text-white transition hover:brightness-110"
+              className="juice-pill-glow inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#FFE14D] via-[#F5C400] to-[#F0B90B] px-5 py-2 text-xs font-bold tracking-wider text-[#050506] transition hover:brightness-105"
             >
               <Wallet className="h-3.5 w-3.5 shrink-0" />
               {connectedWallet
@@ -189,7 +189,7 @@ export default function HomePage() {
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="border-t border-white/[0.08] bg-[#07070D]/95 px-6 py-4 backdrop-blur-xl lg:hidden">
+          <div className="border-t border-white/[0.08] bg-[#09090B]/95 px-6 py-4 backdrop-blur-xl lg:hidden">
             <div className="flex flex-col gap-1.5">
               {navItems.map((item) => {
                 const active = activePage === item.id;
@@ -200,7 +200,7 @@ export default function HomePage() {
                     onClick={() => navigate(item.id)}
                     className={`rounded-lg px-4 py-2.5 text-left font-mono-num text-xs tracking-[0.18em] ${
                       active
-                        ? 'bg-violet-600/20 text-white'
+                        ? 'bg-[#F0B90B]/15 text-[#FFE14D]'
                         : 'text-zinc-400 hover:bg-white/[0.04] hover:text-white'
                     }`}
                   >
@@ -275,7 +275,7 @@ export default function HomePage() {
       </main>
 
       {/* Minimal Footer */}
-      <footer className="relative z-10 w-full border-t border-white/[0.06] bg-[#040407]/80 backdrop-blur-md">
+      <footer className="relative z-10 w-full border-t border-white/[0.06] bg-[#050506]/85 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-7 text-xs text-zinc-500 lg:px-16">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-2 font-display font-bold tracking-[0.2em] text-white">
@@ -299,7 +299,7 @@ export default function HomePage() {
               href="https://github.com/four-meme-community/openfour-docs"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-violet-300"
+              className="inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-[#FFE14D]"
             >
               OpenFour Docs <ExternalLink className="h-3 w-3" />
             </a>
@@ -307,7 +307,7 @@ export default function HomePage() {
               href="https://nym.com/docs/developers/mix-fetch"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-violet-300"
+              className="inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-[#FFE14D]"
             >
               Nym mix-fetch <ExternalLink className="h-3 w-3" />
             </a>

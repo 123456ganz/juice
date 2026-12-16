@@ -50,10 +50,10 @@ export function MempoolRadarVisualizer({
   ];
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#07070D]/80 p-5 backdrop-blur-md">
+    <div className="rounded-xl border border-white/[0.08] bg-[#0B0B0D]/85 p-5 backdrop-blur-md">
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Radar className="h-4 w-4 text-violet-400" />
+          <Radar className="h-4 w-4 text-[#F5C400]" />
           <span className="font-mono-num text-xs font-semibold uppercase tracking-widest text-zinc-300">
             Live Mempool Defense Radar
           </span>
@@ -73,7 +73,7 @@ export function MempoolRadarVisualizer({
                 ? 'bg-rose-400 animate-ping'
                 : pulseState === 'zk_buy'
                   ? 'bg-emerald-400 animate-pulse'
-                  : 'bg-violet-400'
+                  : 'bg-[#F5C400]'
             }`}
           />
           {pulseState === 'theft_blocked'
@@ -91,8 +91,8 @@ export function MempoolRadarVisualizer({
         <div className="relative mx-auto flex h-32 w-32 items-center justify-center sm:col-span-4">
           <svg viewBox="0 0 120 120" className="h-full w-full">
             <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-            <circle cx="60" cy="60" r="35" fill="none" stroke="rgba(167,139,250,0.16)" strokeWidth="1" />
-            <circle cx="60" cy="60" r="18" fill="none" stroke="rgba(245,185,66,0.22)" strokeWidth="1" />
+            <circle cx="60" cy="60" r="35" fill="none" stroke="rgba(245,196,0,0.2)" strokeWidth="1" />
+            <circle cx="60" cy="60" r="18" fill="none" stroke="rgba(255,225,77,0.28)" strokeWidth="1" />
             <line x1="60" y1="8" x2="60" y2="112" stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
             <line x1="8" y1="60" x2="112" y2="60" stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
 
@@ -110,20 +110,20 @@ export function MempoolRadarVisualizer({
               cx="92"
               cy="34"
               r={pulseState === 'theft_blocked' ? '4.5' : '2.8'}
-              fill={pulseState === 'theft_blocked' ? '#FB7185' : '#A78BFA'}
+              fill={pulseState === 'theft_blocked' ? '#FB7185' : '#FFE14D'}
             />
             <circle
               cx="28"
               cy="84"
               r={pulseState === 'sybil_blocked' ? '4.5' : '2.8'}
-              fill={pulseState === 'sybil_blocked' ? '#FB7185' : '#F5B942'}
+              fill={pulseState === 'sybil_blocked' ? '#FB7185' : '#F0B90B'}
             />
             <circle cx="60" cy="60" r="4" fill="#34D399" />
 
             <defs>
               <linearGradient id="radarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.65" />
-                <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0" />
+                <stop offset="0%" stopColor="#F5C400" stopOpacity="0.62" />
+                <stop offset="100%" stopColor="#F0B90B" stopOpacity="0" />
               </linearGradient>
             </defs>
           </svg>

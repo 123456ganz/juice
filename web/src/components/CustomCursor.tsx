@@ -66,7 +66,7 @@ export function CustomCursor() {
       <div
         className={`rounded-full border transition-[width,height,border-color,background-color] duration-150 ${
           hovering
-            ? 'h-9 w-9 border-violet-400/80 bg-violet-500/10'
+            ? 'h-9 w-9 border-[#F5C400]/85 bg-[#F0B90B]/10'
             : 'h-[22px] w-[22px] border-white/45 bg-transparent'
         }`}
       />
