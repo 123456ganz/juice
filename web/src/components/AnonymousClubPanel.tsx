@@ -22,6 +22,7 @@ import {
   type SnapshotData,
 } from '@/lib/zkProver';
 import { claimAnonymousClubPassOnChain, DEPLOYED } from '@/lib/bscOnChain';
+import { JuiceLogo } from '@/components/JuiceLogo';
 
 interface AnonymousClubPanelProps {
   snapshot: SnapshotData | null;
@@ -76,7 +77,8 @@ export function AnonymousClubPanel({
   function serializeShareBundle(p: GeneratedZKProof) {
     return JSON.stringify(
       {
-        protocol: 'VeilFour-Groth16-v1',
+        protocol: 'Juice-Groth16-v1',
+        domain: 'https://juicebnb.xyz',
         claim: `${tierTitle} (>= ${p.minThreshold.toLocaleString()} pts)`,
         epochScope: p.launchScope,
         freshHolder: p.boundRecipient,
@@ -169,7 +171,7 @@ export function AnonymousClubPanel({
       setVerifyResult({
         valid: false,
         verifyMs: 0,
-        detail: 'Malformed JSON — paste a valid VeilFour Proof Card JSON bundle.',
+        detail: 'Malformed JSON — paste a valid Juice Proof Card JSON bundle.',
       });
       return;
     }
@@ -396,8 +398,8 @@ export function AnonymousClubPanel({
               <div className="relative z-10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-mono-num text-xs font-semibold tracking-[0.2em] text-[#F5B942]">
-                    <ShieldCheck className="h-4 w-4" />
-                    VEILFOUR VERIFIED PASS
+                    <JuiceLogo className="h-4 w-4 shrink-0" />
+                    JUICE VERIFIED PASS · JUICEBNB.XYZ
                   </div>
                   <button
                     type="button"
@@ -485,7 +487,7 @@ export function AnonymousClubPanel({
               rows={7}
               value={pastedJson}
               onChange={(e) => setPastedJson(e.target.value)}
-              placeholder='Generate a Whale Card on the left or paste any VeilFour Groth16 JSON bundle here to verify...'
+              placeholder='Generate a Whale Card on the left or paste any Juice Groth16 JSON bundle here to verify...'
               className="w-full rounded-xl border border-white/12 bg-[#07070D] p-3 font-mono-num text-[11px] text-zinc-200 outline-none focus:border-violet-400"
             />
           </div>

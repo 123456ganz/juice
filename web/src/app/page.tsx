@@ -10,6 +10,7 @@ import { FairLaunchStudio } from '@/components/FairLaunchStudio';
 import { AnonymousClubPanel } from '@/components/AnonymousClubPanel';
 import { NymRoutingPanel } from '@/components/NymRoutingPanel';
 import { ArchitectureAuditPanel } from '@/components/ArchitectureAuditPanel';
+import { JuiceLogo } from '@/components/JuiceLogo';
 import { loadSnapshot, type GeneratedZKProof, type SnapshotData } from '@/lib/zkProver';
 import { installLeakGuard, type TunnelStatus } from '@/lib/nymMixnet';
 
@@ -121,27 +122,20 @@ export default function HomePage() {
       {/* Ultra-Minimal Floating Obsidian Navbar (Panel 2 Aesthetic) */}
       <header className="sticky top-0 z-50 w-full border-b border-white/[0.06] bg-[#040407]/70 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] w-full max-w-[1440px] items-center justify-between gap-4 px-6 lg:px-16">
-          {/* Geometric Prism Brand */}
+          {/* Geometric Juice Brand */}
           <button
             type="button"
             onClick={() => navigate('overview')}
-            className="flex shrink-0 items-center gap-3 whitespace-nowrap text-left transition hover:opacity-85"
+            className="flex shrink-0 items-center gap-3 whitespace-nowrap text-left transition hover:opacity-90"
           >
-            <svg viewBox="0 0 28 28" className="h-7 w-7 shrink-0" fill="none">
-              <polygon
-                points="14,2 25,9 25,19 14,26 3,19 3,9"
-                stroke="#A78BFA"
-                strokeWidth="1.6"
-                fill="rgba(124,58,237,0.14)"
-              />
-              <polygon
-                points="14,7 20,14 14,21 8,14"
-                stroke="#F5B942"
-                strokeWidth="1.4"
-              />
-            </svg>
-            <span className="font-display text-sm font-bold tracking-[0.22em] text-white">
-              VEILFOUR
+            <JuiceLogo className="h-8 w-8 shrink-0" />
+            <span className="flex flex-col leading-none">
+              <span className="font-display text-[15px] font-bold tracking-[0.2em] text-white">
+                JUICE
+              </span>
+              <span className="mt-0.5 font-mono-num text-[9px] tracking-[0.14em] text-[#F5B942]/80">
+                juicebnb.xyz
+              </span>
             </span>
           </button>
 
@@ -284,7 +278,19 @@ export default function HomePage() {
       <footer className="relative z-10 w-full border-t border-white/[0.06] bg-[#040407]/80 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-7 text-xs text-zinc-500 lg:px-16">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-display font-bold tracking-[0.2em] text-white">VEILFOUR</span>
+            <span className="inline-flex items-center gap-2 font-display font-bold tracking-[0.2em] text-white">
+              <JuiceLogo className="h-5 w-5 shrink-0" />
+              JUICE
+            </span>
+            <span>·</span>
+            <a
+              href="https://juicebnb.xyz"
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono-num text-[#F5B942] transition hover:text-amber-300"
+            >
+              juicebnb.xyz
+            </a>
             <span>·</span>
             <span>MIT License · Built for BNB Chain Privacy Hackathon (Four.meme + Nym)</span>
           </div>

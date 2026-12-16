@@ -32,7 +32,7 @@ export function OverviewSection({
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-center px-6 py-16 lg:px-16">
           <div className="max-w-xl">
             <div className="mb-5 font-mono-num text-xs font-medium uppercase tracking-[0.26em] text-[#F5B942]">
-              Zero-Knowledge Launch Engine · BNB Chain
+              Juice · Zero-Knowledge Launch Engine · BNB Chain
             </div>
 
             <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-[-0.04em] text-white sm:text-6xl lg:text-[74px]">
@@ -177,7 +177,7 @@ export function OverviewSection({
             <span className="text-white">This is on-chain launches today.</span> Every whale
             wallet tracked in real time, every early entry copied by mempool bots, and every RPC
             request quietly logging your IP address.{' '}
-            <span className="text-white">VeilFour closes both leaks at once.</span>
+            <span className="text-white">Juice closes both leaks at once.</span>
           </p>
         </div>
 

@@ -24,7 +24,7 @@ function makeSvgLogo(bg1: string, bg2: string, accent: string, glyph: string): s
   const c1 = SAFE_HEX_COLOR.test(bg1) ? bg1 : '#1E1038';
   const c2 = SAFE_HEX_COLOR.test(bg2) ? bg2 : '#090714';
   const ac = SAFE_HEX_COLOR.test(accent) ? accent : '#A78BFA';
-  const safeGlyph = xmlEscape((glyph || 'V4').replace(/[^A-Za-z0-9$Ø]/g, '').slice(0, 2) || 'V4');
+  const safeGlyph = xmlEscape((glyph || 'JC').replace(/[^A-Za-z0-9$Ø]/g, '').slice(0, 2) || 'JC');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
     <defs>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
@@ -40,8 +40,8 @@ function makeSvgLogo(bg1: string, bg2: string, accent: string, glyph: string): s
 }
 
 export const LOGO_PRESETS: { id: string; label: string; dataUrl: string }[] = [
-  { id: 'violet-prism', label: 'Violet Prism', dataUrl: makeSvgLogo('#1E1038', '#090714', '#A78BFA', 'V4') },
-  { id: 'gold-vault', label: 'Gold Vault', dataUrl: makeSvgLogo('#2A1D08', '#0B0907', '#F5B942', '4S') },
+  { id: 'juice-gold', label: 'Juice Gold', dataUrl: makeSvgLogo('#2A1D08', '#0D0818', '#F5B942', 'JC') },
+  { id: 'violet-prism', label: 'Violet Prism', dataUrl: makeSvgLogo('#1E1038', '#090714', '#A78BFA', '4S') },
   { id: 'cyber-dragon', label: 'Cyber Dragon', dataUrl: makeSvgLogo('#2E0F24', '#0A0710', '#F472B6', 'DR') },
   { id: 'emerald-zk', label: 'Emerald ZK', dataUrl: makeSvgLogo('#092820', '#060C0B', '#34D399', 'ZK') },
   { id: 'cyan-nym', label: 'Cyan Mix', dataUrl: makeSvgLogo('#092230', '#060B10', '#22D3EE', 'NM') },
@@ -56,16 +56,19 @@ function isSafeLogoUrl(url: unknown): url is string {
 }
 
 export function defaultLogoForSymbol(symbol: string): string {
-  const s = (symbol || 'V4').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'V4';
-  return makeSvgLogo('#1E1038', '#090714', '#A78BFA', s);
+  const s = (symbol || 'JC').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'JC';
+  return makeSvgLogo('#2A1D08', '#0D0818', '#F5B942', s);
 }
 
-const META_STORAGE_KEY = 'veilfour_onchain_coin_meta_v1';
+const META_STORAGE_KEY = 'juice_onchain_coin_meta_v1';
+const LEGACY_META_STORAGE_KEY = 'veilfour_onchain_coin_meta_v1';
 
 export function loadCoinMetaMap(): Record<string, CoinMetaOverride> {
   if (typeof window === 'undefined') return {};
   try {
-    const raw = window.localStorage.getItem(META_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(META_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_META_STORAGE_KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};

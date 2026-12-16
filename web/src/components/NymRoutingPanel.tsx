@@ -142,7 +142,7 @@ export function NymRoutingPanel({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'veilfour-nym-routing-report.md';
+    a.download = 'juice-nym-routing-report.md';
     document.body.appendChild(a);
     a.click();
     a.remove();

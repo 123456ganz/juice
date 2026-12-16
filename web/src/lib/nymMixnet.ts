@@ -133,7 +133,7 @@ export function installLeakGuard(): boolean {
         'Fail-closed Leak Guard blocked direct clearnet fetch to routed BSC RPC host'
       );
       return Promise.reject(
-        new Error(`[VeilFour LeakGuard] Direct clearnet blocked for ${blocked.host}. Use Nym mixFetch.`)
+        new Error(`[Juice LeakGuard] Direct clearnet blocked for ${blocked.host}. Use Nym mixFetch.`)
       );
     }
     return origFetch(input, init);
@@ -154,7 +154,7 @@ export function installLeakGuard(): boolean {
         blocked.href,
         'Fail-closed Leak Guard blocked direct XHR to routed BSC RPC host'
       );
-      throw new Error(`[VeilFour LeakGuard] Direct XHR blocked for ${blocked.host}.`);
+      throw new Error(`[Juice LeakGuard] Direct XHR blocked for ${blocked.host}.`);
     }
     return origOpen.call(this, method, url, asyncFlag ?? true, username, password);
   };
@@ -174,7 +174,7 @@ export function installLeakGuard(): boolean {
           blocked.href,
           'Fail-closed Leak Guard blocked direct WebSocket to routed BSC RPC host'
         );
-        throw new Error(`[VeilFour LeakGuard] Direct WebSocket blocked for ${blocked.host}.`);
+        throw new Error(`[Juice LeakGuard] Direct WebSocket blocked for ${blocked.host}.`);
       }
       return protocols !== undefined
         ? new OrigWebSocket(url, protocols)
@@ -440,7 +440,7 @@ export function buildMarkdownRoutingReport(params: {
           .join('\n')
       : '| *(Run live benchmark in UI to populate)* | — | — | — |';
 
-  return `# VeilFour — Nym Mixnet Routing Report (BNB Chain Privacy Hackathon)
+  return `# Juice (juicebnb.xyz) — Nym Mixnet Routing Report (BNB Chain Privacy Hackathon)
 
 ## Part 1: Outbound Flows Inventory
 | Destination | Transport | Classification | Justification |
@@ -449,7 +449,10 @@ export function buildMarkdownRoutingReport(params: {
 | \`api.ipify.org\` / \`icanhazip.com\` | \`mixFetch\` (verification) & direct \`fetch\` (baseline only) | **mixnet + baseline** | Positive IP-comparison proof only |
 | \`validator.nymtech.net:443\` | Clearnet HTTPS | **clearnet (mandatory)** | Nym mixnet topology & IPR exit discovery bootstrap |
 | \`wss://<nym-entry-gateway>:9001\` | Clearnet WSS | **clearnet (mandatory)** | Encrypted Sphinx packet transport to Nym entry gateway |
-| Static \`/zk/*.wasm\`, \`/zk/*.zkey\` | Same-origin Vercel CDN | **clearnet (static)** | Public circuit artifacts; all ZK proving runs locally in browser WASM |
+| Same-origin \`/api/bsc-chain\` & \`/api/verify-defense\` | Next.js Server Route | **server-proxy** | Public launchpad indexing & read-only eth_call defense probes (keeps browser CSP strict) |
+| MetaMask EIP-1193 Extension RPC | Wallet Extension | **wallet-ext (user-controlled)** | User-signed BSC Testnet write transactions broadcast through wallet extension's configured RPC |
+| \`fonts.googleapis.com\` / \`fonts.gstatic.com\` | Clearnet HTTPS | **static-font** | Public UI font stylesheets (zero wallet or tx metadata) |
+| Static \`/zk/*.wasm\`, \`/zk/*.zkey\` | Same-origin CDN | **clearnet (static)** | Public circuit artifacts; all ZK proving runs locally in browser WASM |
 
 ## Part 2: Positive Proof (Source IP Comparison)
 - **Echo Service:** \`${params.ipEcho?.serviceUrl ?? 'https://api.ipify.org'}\`

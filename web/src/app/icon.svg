@@ -1,5 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#06080D"/>
-  <path d="M32 10L50 18V33C50 44.5 42.3 53.3 32 57C21.7 53.3 14 44.5 14 33V18L32 10Z" fill="#0E1420" stroke="#F0B90B" stroke-width="3"/>
-  <path d="M23 32.5L29.5 39L42 25.5" fill="none" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#140E26"/>
+      <stop offset="100%" stop-color="#05050A"/>
+    </linearGradient>
+    <linearGradient id="hexStroke" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F5B942"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="dropFill" x1="32" y1="12" x2="32" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF3B0"/>
+      <stop offset="48%" stop-color="#F5B942"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <path
+    d="M32 6L54 18.7V45.3L32 58L10 45.3V18.7L32 6Z"
+    fill="rgba(124,58,237,0.14)"
+    stroke="url(#hexStroke)"
+    stroke-width="2.4"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M32 14C32 14 44.5 27.6 44.5 36.2C44.5 43.1 38.9 48.8 32 48.8C25.1 48.8 19.5 43.1 19.5 36.2C19.5 27.6 32 14 32 14Z"
+    fill="url(#dropFill)"
+  />
+  <path
+    d="M27.2 25.5C25.1 29.2 23.6 32.8 23.6 36C23.6 39.2 25.4 42 28.2 43.4"
+    fill="none"
+    stroke="#FFFBEB"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    opacity="0.85"
+  />
+  <path
+    d="M32 29.5L37 36.2L32 42.8L27 36.2Z"
+    fill="#090714"
+    fill-opacity="0.5"
+    stroke="#FEF08A"
+    stroke-width="1.2"
+    stroke-linejoin="round"
+  />
 </svg>

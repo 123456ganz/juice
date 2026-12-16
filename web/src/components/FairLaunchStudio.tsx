@@ -542,7 +542,8 @@ export function FairLaunchStudio({
   function handleExportComplianceReceipt() {
     if (!activeLaunch) return;
     const payload = {
-      protocol: 'VeilFour Selective Compliance Receipt v1',
+      protocol: 'Juice Selective Compliance Receipt v1',
+      domain: 'https://juicebnb.xyz',
       network: 'BNB Smart Chain Testnet (Chain ID 97)',
       exportedAt: new Date().toISOString(),
       token: {
@@ -574,7 +575,7 @@ export function FairLaunchStudio({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `veilfour-compliance-receipt-${safeSym}.json`;
+    a.download = `juice-compliance-receipt-${safeSym}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -715,7 +716,7 @@ export function FairLaunchStudio({
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
               <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-emerald-300">
-                100% Live On-Chain · VeilFourLaunchHub (BSC Testnet Chain ID 97)
+                100% Live On-Chain · Juice OpenFour Hub (BSC Testnet Chain ID 97)
               </div>
               <h1 className="mt-1.5 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
                 Live Private Launches
@@ -1650,7 +1651,7 @@ export function FairLaunchStudio({
           <div className="space-y-6 p-6 lg:col-span-7 lg:p-14">
             <div>
               <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-emerald-300">
-                Real ERC-20 Deployment · VeilFourLaunchHub (BSC Testnet)
+                Real ERC-20 Deployment · Juice OpenFour Hub (BSC Testnet)
               </div>
               <h1 className="mt-1.5 font-display text-3xl font-semibold text-white">
                 Deploy a ZK-Private Coin On-Chain

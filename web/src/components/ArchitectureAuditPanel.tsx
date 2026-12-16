@@ -38,14 +38,14 @@ export function ArchitectureAuditPanel() {
               { slot: 'Slot 1', name: 'Vault Module', owner: 'Reused · OpenFour bondingV1', custom: false },
               { slot: 'Slot 2', name: 'Curve Module', owner: 'Reused · OpenFour bondingV1', custom: false },
               {
-                slot: 'Slot 3 · VeilFour Custom',
+                slot: 'Slot 3 · Juice Custom',
                 name: 'ZKPrivacyTradeModule.sol',
                 owner: 'NEW · Verifies Groth16 + Recipient Binding + Dynamic FeeTier[]',
                 custom: true,
               },
               { slot: 'Slot 4', name: 'Migrate Module', owner: 'Reused · OpenFour bondingV1', custom: false },
               {
-                slot: 'Slot 5 · VeilFour Custom',
+                slot: 'Slot 5 · Juice Custom',
                 name: 'ZKPrivacyCustomData.sol',
                 owner: 'NEW · Stores Merkle Root, Nullifier Quotas & Club Passes',
                 custom: true,
@@ -101,7 +101,7 @@ export function ArchitectureAuditPanel() {
                 {[
                   { label: 'VeilQuoteToken (vBNB)', addr: DEPLOYED.contracts.quoteTokenVBNB },
                   { label: 'Groth16EligibilityVerifier', addr: DEPLOYED.contracts.groth16Verifier },
-                  { label: 'VeilFourLaunchHub', addr: DEPLOYED.contracts.launchHub },
+                  { label: 'Juice LaunchHub (OpenFour Hub)', addr: DEPLOYED.contracts.launchHub },
                   { label: 'Flagship v4STK Token', addr: DEPLOYED.contracts.flagshipToken },
                   { label: 'Slot-3 ZKPrivacyTradeModule', addr: DEPLOYED.contracts.flagshipTradeModule },
                   { label: 'Slot-5 ZKPrivacyCustomData', addr: DEPLOYED.contracts.flagshipCustomData },
@@ -218,7 +218,8 @@ export function ArchitectureAuditPanel() {
             <li>
               <strong className="text-white">Live Components:</strong> Real browser Groth16 WASM
               prover/verifier, 10/10 Hardhat Solidity security tests, real deployed BSC Testnet
-              contracts (`VeilFourLaunchHub` fixed-price `0.001 vBNB` IOpenFourCore harness) &amp;
+              contracts (<code className="font-mono-num text-xs">VeilFourLaunchHub</code> fixed-price{' '}
+              <code className="font-mono-num text-xs">0.001 vBNB</code> IOpenFourCore harness) &amp;
               Nym Mixnet port-443 RPC calls.
             </li>
             <li>
