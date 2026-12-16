@@ -6,7 +6,11 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "lint": "next lint"
+    "lint": "next lint",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
     "@nymproject/mix-fetch": "3.1.2",
@@ -18,7 +22,10 @@
     "react-dom": "^19.3.1",
     "snarkjs": "^0.7.5",
     "three": "^0.187.0",
-    "viem": "^2.23.5"
+    "viem": "^2.23.5",
+    "vinext": "latest",
+    "react-server-dom-webpack": "latest",
+    "@vinext/cloudflare": "latest"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.9",
@@ -27,6 +34,12 @@
     "@types/react-dom": "^19.0.4",
     "@types/three": "^0.187.0",
     "tailwindcss": "^4.0.9",
-    "typescript": "^5.7.3"
-  }
+    "typescript": "^5.7.3",
+    "vite": "^8",
+    "@vitejs/plugin-react": "latest",
+    "@vitejs/plugin-rsc": "latest",
+    "@cloudflare/vite-plugin": "^2",
+    "cf": "latest"
+  },
+  "type": "module"
 }

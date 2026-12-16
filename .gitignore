@@ -9,3 +9,6 @@ contracts/typechain-types/
 .env*.local
 *.log
 *.tsbuildinfo
+.cloudflare/
+.vinext/
+web/dist/
