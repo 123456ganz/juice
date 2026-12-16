@@ -6,4 +6,6 @@ contracts/cache/
 contracts/typechain-types/
 .env
 .env.local
+.env*.local
 *.log
+*.tsbuildinfo
