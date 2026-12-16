@@ -23,6 +23,8 @@ import {
 } from '@/lib/zkProver';
 import { claimAnonymousClubPassOnChain, DEPLOYED } from '@/lib/bscOnChain';
 import { JuiceLogo } from '@/components/JuiceLogo';
+import { NoticeBanner } from '@/components/NoticeBanner';
+import { toUserNotice, type UserNotice } from '@/lib/friendlyErrors';
 
 interface AnonymousClubPanelProps {
   snapshot: SnapshotData | null;
@@ -46,8 +48,7 @@ export function AnonymousClubPanel({
   const [clubProof, setClubProof] = useState<GeneratedZKProof | null>(null);
   const [proving, setProving] = useState(false);
   const [claimingOnChain, setClaimingOnChain] = useState(false);
-  const [claimTxHash, setClaimTxHash] = useState<string | null>(null);
-  const [claimStatus, setClaimStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [claimNotice, setClaimNotice] = useState<UserNotice | null>(null);
   const [copiedBundle, setCopiedBundle] = useState(false);
 
   useEffect(() => {
@@ -95,8 +96,7 @@ export function AnonymousClubPanel({
   async function handleGenerateClubPass() {
     if (!snapshot || !holder) return;
     setProving(true);
-    setClaimStatus(null);
-    setClaimTxHash(null);
+    setClaimNotice(null);
     setVerifyResult(null);
     try {
       const proof = await generateEligibilityProof({
@@ -109,10 +109,7 @@ export function AnonymousClubPanel({
       setClubProof(proof);
       setPastedJson(serializeShareBundle(proof));
     } catch (err) {
-      setClaimStatus({
-        ok: false,
-        msg: err instanceof Error ? err.message : 'Failed to generate club proof.',
-      });
+      setClaimNotice(toUserNotice(err, 'Could Not Generate Whale Card'));
     } finally {
       setProving(false);
     }
@@ -121,7 +118,7 @@ export function AnonymousClubPanel({
   async function handleClaimPassOnChain() {
     if (!clubProof) return;
     setClaimingOnChain(true);
-    setClaimStatus(null);
+    setClaimNotice(null);
     try {
       const { txHash } = await claimAnonymousClubPassOnChain({
         pA: clubProof.pA,
@@ -132,19 +129,14 @@ export function AnonymousClubPanel({
         clubEpoch,
         boundRecipient: clubProof.boundRecipient,
       });
-      setClaimTxHash(txHash);
-      setClaimStatus({
-        ok: true,
-        msg: `ON-CHAIN PASS MINTED: ${tierTitle} verified on BSC Testnet (Epoch #${clubEpoch}) with 0% main-wallet link!`,
+      setClaimNotice({
+        tone: 'success',
+        title: 'Anonymous Whale Pass Minted On-Chain',
+        message: `${tierTitle} verified on BSC Testnet (Epoch #${clubEpoch}) with zero link to your main wallet.`,
+        txHash,
       });
     } catch (err) {
-      const m = err instanceof Error ? err.message : 'On-chain club pass claim failed.';
-      setClaimStatus({
-        ok: false,
-        msg: m.includes('ClubPassAlreadyClaimed')
-          ? `REJECTED ON-CHAIN: ClubPassAlreadyClaimed() — Identity already claimed Epoch #${clubEpoch}. Switch epoch to test a new claim!`
-          : m,
-      });
+      setClaimNotice(toUserNotice(err, 'Could Not Mint Club Pass'));
     } finally {
       setClaimingOnChain(false);
     }
@@ -366,26 +358,8 @@ export function AnonymousClubPanel({
             </button>
           </div>
 
-          {claimStatus && (
-            <div
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-sm ${
-                claimStatus.ok
-                  ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-200'
-                  : 'border-rose-400/35 bg-rose-400/10 text-rose-200'
-              }`}
-            >
-              <span>{claimStatus.msg}</span>
-              {claimTxHash && (
-                <a
-                  href={`${DEPLOYED.explorerBaseUrl}/tx/${claimTxHash}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-mono-num text-xs underline"
-                >
-                  View on BSCScan <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-            </div>
+          {claimNotice && (
+            <NoticeBanner notice={claimNotice} onDismiss={() => setClaimNotice(null)} />
           )}
 
           {/* Shareable Holographic Metallic Anonymous Whale Card */}

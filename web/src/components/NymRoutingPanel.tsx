@@ -41,6 +41,8 @@ import {
   type TunnelStatus,
 } from '@/lib/nymMixnet';
 import { DEPLOYED } from '@/lib/bscOnChain';
+import { NoticeBanner } from '@/components/NoticeBanner';
+import { toUserNotice, type UserNotice } from '@/lib/friendlyErrors';
 
 interface NymRoutingPanelProps {
   isActive: boolean;
@@ -57,7 +59,7 @@ export function NymRoutingPanel({
   setupMs,
   onTunnelStateChange,
 }: NymRoutingPanelProps) {
-  const [tunnelError, setTunnelError] = useState<string | null>(null);
+  const [tunnelNotice, setTunnelNotice] = useState<UserNotice | null>(null);
   const [autoStage, setAutoStage] = useState<string | null>(null);
   const [bootstrapSec, setBootstrapSec] = useState<number>(0);
   const [runningFullAudit, setRunningFullAudit] = useState(false);
@@ -108,7 +110,7 @@ export function NymRoutingPanel({
   const runFullAutoAudit = useCallback(async () => {
     if (runningFullAudit) return;
     setRunningFullAudit(true);
-    setTunnelError(null);
+    setTunnelNotice(null);
 
     try {
       // Step 1: Instant 4-vector fail-closed LeakGuard verification
@@ -130,7 +132,7 @@ export function NymRoutingPanel({
         setIpEcho(echoRes);
         if (echoRes.error && isTunnelFailedError(echoRes.error)) {
           onTunnelStateChange('error', null);
-          setTunnelError(echoRes.error);
+          setTunnelNotice(toUserNotice(echoRes.error, 'Nym Exit Node Did Not Respond'));
           setAutoStage(null);
           return;
         }
@@ -147,7 +149,7 @@ export function NymRoutingPanel({
         const silentErr = rows.find((r) => r.error && isTunnelFailedError(r.error))?.error;
         if (silentErr) {
           onTunnelStateChange('error', null);
-          setTunnelError(silentErr);
+          setTunnelNotice(toUserNotice(silentErr, 'Nym Exit Node Did Not Respond'));
         }
       } finally {
         setRunningFlows(false);
@@ -156,9 +158,7 @@ export function NymRoutingPanel({
       setAutoStage(null);
     } catch (err) {
       onTunnelStateChange('error', null);
-      setTunnelError(
-        err instanceof Error ? err.message : 'Nym mix-tunnel auto-bootstrap encountered an error.'
-      );
+      setTunnelNotice(toUserNotice(err, 'Nym Mixnet Connection Paused'));
       setAutoStage(null);
     } finally {
       setRunningFullAudit(false);
@@ -175,7 +175,7 @@ export function NymRoutingPanel({
 
   async function handleRunIpEcho() {
     setRunningEcho(true);
-    setTunnelError(null);
+    setTunnelNotice(null);
     try {
       if (tunnelStatus !== 'connected') {
         onTunnelStateChange('connecting', null);
@@ -186,12 +186,13 @@ export function NymRoutingPanel({
       setIpEcho(res);
       if (res.error && isTunnelFailedError(res.error)) {
         onTunnelStateChange('error', null);
-        setTunnelError(res.error);
+        setTunnelNotice(toUserNotice(res.error, 'Nym Exit Node Did Not Respond'));
       }
     } catch (err) {
+      const friendly = toUserNotice(err, 'IP Check Timed Out');
       if (isTunnelFailedError(err)) {
         onTunnelStateChange('error', null);
-        setTunnelError(err instanceof Error ? err.message : 'Nym exit node went silent.');
+        setTunnelNotice(friendly);
       }
       setIpEcho({
         serviceUrl: 'https://api.ipify.org',
@@ -200,7 +201,7 @@ export function NymRoutingPanel({
         directMs: null,
         mixnetMs: null,
         verifiedDifferent: false,
-        error: err instanceof Error ? err.message : 'Echo test failed.',
+        error: `${friendly.message}${friendly.hint ? ` ${friendly.hint}` : ''}`,
       });
     } finally {
       setRunningEcho(false);
@@ -214,7 +215,7 @@ export function NymRoutingPanel({
 
   async function handleRunBenchmark() {
     setRunningFlows(true);
-    setTunnelError(null);
+    setTunnelNotice(null);
     try {
       if (tunnelStatus !== 'connected') {
         onTunnelStateChange('connecting', null);
@@ -226,11 +227,11 @@ export function NymRoutingPanel({
       const silentErr = rows.find((r) => r.error && isTunnelFailedError(r.error))?.error;
       if (silentErr) {
         onTunnelStateChange('error', null);
-        setTunnelError(silentErr);
+        setTunnelNotice(toUserNotice(silentErr, 'Nym Exit Node Did Not Respond'));
       }
     } catch (err) {
       if (isTunnelFailedError(err)) onTunnelStateChange('error', null);
-      setTunnelError(err instanceof Error ? err.message : 'Benchmark failed.');
+      setTunnelNotice(toUserNotice(err, 'BSC Benchmark Paused'));
     } finally {
       setRunningFlows(false);
     }
@@ -238,7 +239,7 @@ export function NymRoutingPanel({
 
   async function handlePrivateRpc(action: PrivateNymRpcAction) {
     setRpcLoading(action);
-    setTunnelError(null);
+    setTunnelNotice(null);
     try {
       if (tunnelStatus !== 'connected') {
         onTunnelStateChange('connecting', null);
@@ -249,11 +250,11 @@ export function NymRoutingPanel({
       setRpcHistory((prev) => [res, ...prev].slice(0, 6));
       if (!res.ok && res.error && isTunnelFailedError(res.error)) {
         onTunnelStateChange('error', null);
-        setTunnelError(res.error);
+        setTunnelNotice(toUserNotice(res.error, 'Nym Exit Node Did Not Respond'));
       }
     } catch (err) {
       if (isTunnelFailedError(err)) onTunnelStateChange('error', null);
-      setTunnelError(err instanceof Error ? err.message : 'Private Nym RPC failed.');
+      setTunnelNotice(toUserNotice(err, 'Private RPC Query Paused'));
     } finally {
       setRpcLoading(null);
     }
@@ -463,27 +464,30 @@ export function NymRoutingPanel({
         </div>
       </div>
 
-      {tunnelError && (
+      {tunnelNotice && (
         <div className="mx-auto max-w-[1440px] px-6 pt-6 lg:px-14">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 font-mono-num text-xs text-rose-200">
-            <span>{tunnelError}</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={rotateFreshExitNodeAndReload}
-                className="rounded-full bg-gradient-to-r from-[#FFE14D] to-[#F0B90B] px-3.5 py-1.5 text-xs font-bold text-[#050506] hover:brightness-105"
-              >
-                Rotate Fresh Exit Node
-              </button>
-              <button
-                type="button"
-                onClick={() => void runFullAutoAudit()}
-                className="rounded-full border border-rose-300/40 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500/35"
-              >
-                Retry Audit
-              </button>
-            </div>
-          </div>
+          <NoticeBanner
+            notice={tunnelNotice}
+            onDismiss={() => setTunnelNotice(null)}
+            action={
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={rotateFreshExitNodeAndReload}
+                  className="rounded-full bg-gradient-to-r from-[#FFE14D] to-[#F0B90B] px-3 py-1.5 text-[11px] font-bold text-[#050506] hover:brightness-105"
+                >
+                  Switch Exit IPR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void runFullAutoAudit()}
+                  className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/15"
+                >
+                  Retry
+                </button>
+              </div>
+            }
+          />
         </div>
       )}
 
@@ -805,32 +809,38 @@ export function NymRoutingPanel({
               </div>
             ) : (
               <div className="mt-4 space-y-3">
-                <div
-                  className={`rounded-xl border p-4 ${
-                    rpcHistory[0].ok
-                      ? 'border-emerald-400/35 bg-emerald-500/[0.06]'
-                      : 'border-rose-500/35 bg-rose-500/10'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono-num text-xs">
-                    <span className="font-semibold text-white">{rpcHistory[0].actionLabel}</span>
-                    <span className="text-[#FFE14D]">
-                      {rpcHistory[0].latencyMs} ms · {rpcHistory[0].timestamp}
-                    </span>
+                {rpcHistory[0].ok ? (
+                  <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/[0.06] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono-num text-xs">
+                      <span className="font-semibold text-white">{rpcHistory[0].actionLabel}</span>
+                      <span className="text-[#FFE14D]">
+                        {rpcHistory[0].latencyMs} ms · {rpcHistory[0].timestamp}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 text-xs text-emerald-200">{rpcHistory[0].summary}</div>
+                    {rpcHistory[0].rawJson && (
+                      <pre className="mt-3 max-h-48 overflow-auto rounded-lg border border-white/[0.08] bg-[#060608] p-3 font-mono-num text-[11px] leading-relaxed text-zinc-200">
+                        {rpcHistory[0].rawJson}
+                      </pre>
+                    )}
                   </div>
-                  <div
-                    className={`mt-1.5 text-xs ${
-                      rpcHistory[0].ok ? 'text-emerald-200' : 'text-rose-200'
-                    }`}
-                  >
-                    {rpcHistory[0].ok ? rpcHistory[0].summary : rpcHistory[0].error}
-                  </div>
-                  {rpcHistory[0].rawJson && (
-                    <pre className="mt-3 max-h-48 overflow-auto rounded-lg border border-white/[0.08] bg-[#060608] p-3 font-mono-num text-[11px] leading-relaxed text-zinc-200">
-                      {rpcHistory[0].rawJson}
-                    </pre>
-                  )}
-                </div>
+                ) : (
+                  <NoticeBanner
+                    notice={toUserNotice(
+                      rpcHistory[0].error || rpcHistory[0].summary,
+                      'Private RPC Query Paused'
+                    )}
+                    action={
+                      <button
+                        type="button"
+                        onClick={rotateFreshExitNodeAndReload}
+                        className="rounded-full bg-gradient-to-r from-[#FFE14D] to-[#F0B90B] px-3 py-1 text-[11px] font-bold text-[#050506] hover:brightness-105"
+                      >
+                        Switch Exit IPR
+                      </button>
+                    }
+                  />
+                )}
 
                 {rpcHistory.length > 1 && (
                   <div className="space-y-1.5">
@@ -906,18 +916,28 @@ export function NymRoutingPanel({
             </div>
 
             {ipEcho && (
-              <div className="mt-4 flex items-center gap-2 text-sm">
+              <div className="mt-4">
                 {ipEcho.verifiedDifferent ? (
-                  <span className="inline-flex items-center gap-2 text-emerald-300">
+                  <div className="inline-flex items-center gap-2 text-sm text-emerald-300">
                     <CheckCircle2 className="h-4 w-4 shrink-0" /> Verified: Exit IP differs from
                     direct IP ({ipEcho.serviceUrl})
-                  </span>
+                  </div>
                 ) : ipEcho.error ? (
-                  <span className="inline-flex items-center gap-2 text-rose-300">
-                    <XCircle className="h-4 w-4 shrink-0" /> {ipEcho.error}
-                  </span>
+                  <NoticeBanner
+                    compact
+                    notice={toUserNotice(ipEcho.error, 'IP Verification Paused')}
+                    action={
+                      <button
+                        type="button"
+                        onClick={rotateFreshExitNodeAndReload}
+                        className="rounded-full border border-[#F5C400]/45 bg-[#F0B90B]/15 px-2.5 py-1 text-[11px] font-semibold text-[#FFE14D] hover:bg-[#F0B90B]/25"
+                      >
+                        Switch Exit IPR
+                      </button>
+                    }
+                  />
                 ) : (
-                  <span className="text-zinc-400">Measured via {ipEcho.serviceUrl}</span>
+                  <span className="text-sm text-zinc-400">Measured via {ipEcho.serviceUrl}</span>
                 )}
               </div>
             )}
@@ -1087,7 +1107,11 @@ export function NymRoutingPanel({
                   >
                     {f.mixnetResult}
                   </div>
-                  {f.error && <p className="mt-1 font-mono-num text-xs text-rose-300">{f.error}</p>}
+                  {f.error && (
+                    <p className="mt-1 text-xs leading-relaxed text-amber-200/90">
+                      {toUserNotice(f.error, 'Flow Timed Out').message}
+                    </p>
+                  )}
                 </div>
               );
             })}

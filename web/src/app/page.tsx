@@ -11,6 +11,8 @@ import { AnonymousClubPanel } from '@/components/AnonymousClubPanel';
 import { NymRoutingPanel } from '@/components/NymRoutingPanel';
 import { ArchitectureAuditPanel } from '@/components/ArchitectureAuditPanel';
 import { JuiceLogo } from '@/components/JuiceLogo';
+import { NoticeBanner } from '@/components/NoticeBanner';
+import { toUserNotice, type UserNotice } from '@/lib/friendlyErrors';
 import { loadSnapshot, type GeneratedZKProof, type SnapshotData } from '@/lib/zkProver';
 import { installLeakGuard, type TunnelStatus } from '@/lib/nymMixnet';
 
@@ -30,7 +32,8 @@ export default function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [snapshot, setSnapshot] = useState<SnapshotData | null>(null);
-  const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const [snapshotNotice, setSnapshotNotice] = useState<UserNotice | null>(null);
+  const [walletNotice, setWalletNotice] = useState<UserNotice | null>(null);
 
   const [connectedWallet, setConnectedWallet] = useState<string | null>(null);
   const [latestLaunchProof, setLatestLaunchProof] = useState<GeneratedZKProof | null>(null);
@@ -56,7 +59,7 @@ export default function HomePage() {
     loadSnapshot()
       .then(setSnapshot)
       .catch((err) =>
-        setSnapshotError(err instanceof Error ? err.message : 'Failed to load ZK snapshot')
+        setSnapshotNotice(toUserNotice(err, 'Could Not Load Privacy Snapshot'))
       );
 
     const eth = typeof window !== 'undefined' ? window.ethereum : undefined;
@@ -97,10 +100,14 @@ export default function HomePage() {
   }
 
   async function handleConnectWallet() {
+    setWalletNotice(null);
     if (typeof window === 'undefined' || !window.ethereum) {
-      alert(
-        'No EVM wallet detected. You can still test all Groth16 ZK proofs and Nym Mixnet routing using a generated fresh wallet.'
-      );
+      setWalletNotice({
+        tone: 'info',
+        title: 'Wallet Extension Not Detected',
+        message: 'Install MetaMask or Rabby in your browser to sign live BSC Testnet transactions.',
+        hint: 'You can still try Groth16 proofs, Holder Club, and Nym Mixnet right now without a wallet.',
+      });
       return;
     }
     try {
@@ -110,8 +117,8 @@ export default function HomePage() {
       if (accounts?.[0]) {
         setConnectedWallet(accounts[0]);
       }
-    } catch {
-      // User dismissed prompt
+    } catch (err) {
+      setWalletNotice(toUserNotice(err, 'Wallet Connection Canceled'));
     }
   }
 
@@ -249,11 +256,14 @@ export default function HomePage() {
 
       {/* Main Content */}
       <main className="relative z-10 w-full flex-1">
-        {snapshotError && (
-          <div className="mx-auto max-w-[1440px] px-6 pt-6 lg:px-16">
-            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-sm text-rose-200">
-              ZK Snapshot load notice: {snapshotError}
-            </div>
+        {(walletNotice || snapshotNotice) && (
+          <div className="mx-auto max-w-[1440px] space-y-2.5 px-6 pt-5 lg:px-16">
+            {walletNotice && (
+              <NoticeBanner notice={walletNotice} onDismiss={() => setWalletNotice(null)} />
+            )}
+            {snapshotNotice && (
+              <NoticeBanner notice={snapshotNotice} onDismiss={() => setSnapshotNotice(null)} />
+            )}
           </div>
         )}
 
