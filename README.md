@@ -1,0 +1,145 @@
+# VeilFour — Private Moves, Public Memes
+
+> **Zero-Knowledge Fair Launch Engine & Nym Mixnet Shield for OpenFour on BNB Smart Chain**
+>
+> Built for the **BNB Chain Privacy Hackathon** targeting two tracks simultaneously:
+> 1. **Four.meme — Private Moves, Public Memes** (Native OpenFour Hub `Slot-3` TradeModule & `Slot-5` CustomData modules)
+> 2. **Nym — Network Privacy for Wallets, Apps and Agents** (Zero-VPS `@nymproject/mix-fetch@3.1.2` + CSP Anti-Bypass + 4-Part Live Routing Report)
+
+---
+
+## 1. Problem & Why It Matters on BNB Chain
+
+Early memecoin and **4STOCK** launches on BNB Chain currently suffer from **two linked privacy leaks**:
+
+1. **On-Chain Wallet & Position Doxxing:** Whale holders, ecosystem OGs, and autonomous AI agents wanting early access to a Four.meme / OpenFour launch must either expose their main wallet (instantly triggering copy-traders and front-running bots) or split across unverified wallets.
+2. **Network-Layer IP Correlation:** Even when a user executes from a fresh burner wallet, standard browser RPC calls (`eth_call`, `eth_sendRawTransaction`) leak the user's IP address, TLS fingerprint, and timing metadata directly to RPC providers — linking fresh wallets straight back to the same user.
+
+**VeilFour closes both leaks simultaneously — with zero VPS required.**
+
+---
+
+## 2. Architecture & Native OpenFour Integration
+
+VeilFour plugs natively into **OpenFourCore**'s existing 6-slot modular architecture and `bytes calldata proof` hook without requiring any changes to OpenFour's core bonding curve or vault:
+
+```text
+Browser WASM (Circom Groth16 + Nym mix-fetch@3.1.2)
+       │
+       │  Port-443 Sphinx 3-Hop RPC (Zero VPS, CSP Anti-Bypass)
+       ▼
+OpenFourCore / VeilFourLaunchHub.buy(token, amount, maxPay, options, proof)
+       │
+       ├──► Slot 3: ZKPrivacyTradeModule.evaluate(TradeContext)  [view-only, non-reverting]
+       │      ├─ Verifies Groth16 proof on-chain (Groth16EligibilityVerifier)
+       │      ├─ Checks recipient == msg.sender (stops mempool proof theft)
+       │      ├─ Checks nullifierHash cumulative quota cap (stops Sybil multi-wallet bypass)
+       │      └─ Computes selective-disclosure FeeTier[] (T1 1.00% / T2 0.60% / T3 0.25%)
+       │
+       └──► Slot 5: ZKPrivacyCustomData.afterHook(TradeHookContext)
+              ├─ Updates cumulative quote volume spent per launch-scoped nullifierHash
+              └─ Supports standalone Anonymous Holder Club Pass claims (separate epoch scope)
+```
+
+| OpenFour Slot | Module | Status |
+|---|---|---|
+| **Slot 0 · Token** | `VeilMemeToken` / OpenFour `bondingV1` | Standard ERC-20 compatible |
+| **Slot 1 · Vault** | OpenFour `bondingV1` Vault | Reused |
+| **Slot 2 · Curve** | OpenFour `bondingV1` Curve | Reused |
+| **Slot 3 · Trade** | **`ZKPrivacyTradeModule.sol`** | **NEW — Groth16 + Recipient Binding + Dynamic ZK `FeeTier[]`** |
+| **Slot 4 · Migrate** | OpenFour `bondingV1` Migrate | Reused |
+| **Slot 5 · CustomData** | **`ZKPrivacyCustomData.sol`** | **NEW — Merkle Root, Nullifier Quotas & Anonymous Club Pass** |
+
+---
+
+## 3. Privacy Model & Threat Matrix (What Stays Private, Who Sees What, How Anyone Verifies)
+
+| Information / Threat | Stays Private | Publicly Visible On-Chain | How Anyone Independently Verifies |
+|---|---|---|---|
+| **Main Holder Wallet** | **100% Private** (never leaves browser WASM) | Never written on-chain | On-chain `Groth16EligibilityVerifier` checks Poseidon Merkle membership against public `merkleRoot` |
+| **Exact 4STOCK / Memecoin Balance** | **100% Private** | Only claimed tier floor (`minThreshold`: `100`, `1,000`, or `10,000`) | Circuit enforces `GreaterEqThan(64)(holdingBalance, minThreshold)` inside R1CS (`1,782` constraints) |
+| **Mempool Proof Theft / Front-Running** | Secret witness & Merkle path | `bytes calldata proof` in mempool | Public signal `recipient` is bound in circuit; copycat bots fail `InvalidProofRecipient()` in `evaluate()` |
+| **Sybil / Multi-Wallet Cap Bypass** | Identity secret (`identitySecret`) | Launch-scoped `nullifierHash = Poseidon(identitySecret, launchScope)` | `ZKPrivacyCustomData` tracks cumulative spent quota per `nullifierHash`; exceeding cap returns `NullifierQuotaExceeded()` |
+| **Cross-App / Club Correlation** | Link between launch buy & club pass | Separate `clubNullifier = Poseidon(identitySecret, clubEpoch)` | Different scopes produce unlinkable Poseidon nullifiers; third-party JSON verifier checks any proof card locally |
+| **Client IP & RPC Timing Metadata** | **Shielded via Nym 3-Hop Mixnet** | Only Nym Exit Gateway IP reaches port-443 RPC | Browser CSP (`connect-src` omits RPC host) + fail-closed `installLeakGuard()` + live 4-Part Nym Routing Report |
+| **Launch Fairness & Economics** | N/A (deliberately transparent) | Total raised, `remainingForSale`, `merkleRoot`, tier caps & fees, all trade/holder balances | Directly queryable on BSCScan Testnet (`VeilFourLaunchHub`, `ZKPrivacyCustomData`, `TradingView` live OHLC terminal) |
+
+---
+
+## 4. Live Verified Deployments on BNB Smart Chain Testnet (Chain ID `97`)
+
+Every contract below is deployed live on BSC Testnet (using self-mintable `VeilQuoteToken (vBNB)` with public `claimFaucet()` so judges and users can test freely without scarce tBNB faucet limits):
+
+| Contract | BSC Testnet Address | BSCScan Testnet |
+|---|---|---|
+| **VeilQuoteToken (`vBNB` Faucet Quote Token)** | `0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B` | [View Contract](https://testnet.bscscan.com/address/0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B) |
+| **Groth16EligibilityVerifier (BN254 Pairing)** | `0xF6237eEd02f234cb2Fcf1aF410cC75096940f048` | [View Contract](https://testnet.bscscan.com/address/0xF6237eEd02f234cb2Fcf1aF410cC75096940f048) |
+| **VeilFourLaunchHub (EIP-1167 Clones Hub)** | `0xf007fC31b811D81822084432a29729B11FAE7391` | [View Contract](https://testnet.bscscan.com/address/0xf007fC31b811D81822084432a29729B11FAE7391) |
+| **Flagship Launch Token (`v4STK`)** | `0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138` | [View Contract](https://testnet.bscscan.com/address/0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138) |
+| **Slot-3 `ZKPrivacyTradeModule` Clone** | `0x6Ea3b3D4Af0D6070Bc9b6b965C2C51Ec8438c45a` | [View Contract](https://testnet.bscscan.com/address/0x6Ea3b3D4Af0D6070Bc9b6b965C2C51Ec8438c45a) |
+| **Slot-5 `ZKPrivacyCustomData` Clone** | `0xAf824477a9cC447a6BA2610DE2F24a1734E4e106` | [View Contract](https://testnet.bscscan.com/address/0xAf824477a9cC447a6BA2610DE2F24a1734E4e106) |
+
+### Verified Live Groth16 On-Chain Transactions
+- **Create Private Launch (`v4STK`):** [`0x0a21a497...a9155d0562af`](https://testnet.bscscan.com/tx/0x0a21a4973cd8c93324951779906357061df008ff860182ea5d46a9155d0562af)
+- **ZK Buy #1 — Whale Tier 3 (`500 v4STK`, `0.25%` fee):** [`0x8a6fb6a0...b6e38c2099b7`](https://testnet.bscscan.com/tx/0x8a6fb6a0bb2e51a883c66b213f730683199427ff206de469eb86f165f96ee6b3)
+- **ZK Buy #2 — Silver Tier 2 (`300 v4STK`, `0.60%` fee):** [`0x1b1b397d...7eb8dd354a73`](https://testnet.bscscan.com/tx/0x1b1b397d03dbb145796b734456a87be025b7d0927325ac6a3d7eb8dd354a732c)
+- **ZK Buy #3 — Bronze Tier 1 (`200 v4STK`, `1.00%` fee):** [`0x0b9e4e1c...6da21108899b`](https://testnet.bscscan.com/tx/0x0b9e4e1c27640eb2da6495c48da2ccaa1ad0be7d087ae05756da21108899b32c)
+- **ZK Buy #4 — Whale Tier 3 (`450 v4STK`, `0.25%` fee):** [`0x1aa765b4...90b0b2776061`](https://testnet.bscscan.com/tx/0x1aa765b4e91c99cc5bcf072c62cf47597fe2b7f7dbe7851790b0b277606167fc)
+- **ZK Buy #5 — Agent Tier 2 (`600 v4STK`, `0.60%` fee):** [`0x493d697e...64ca8e732f23`](https://testnet.bscscan.com/tx/0x493d697e709b5bfca2cee6ccf048d1e732460e18b7bb3ff0e64ca8e732f23949)
+- **Anonymous Holder Club Pass Claim (Epoch `20261215`):** [`0xa0c13cb4...7b6e38c2099b`](https://testnet.bscscan.com/tx/0xa0c13cb410692b0aa2f7c59d204d5536bc34406cd7efc1aa7b6e38c2099b7bc1)
+
+---
+
+## 5. Repository Structure & Reproducible Quick Start
+
+```text
+veilfour/
+├── circuits/    # Circom 2.1.6 Groth16 circuit (5-level Poseidon Merkle + GreaterEqThan(64) + recipient binding)
+├── contracts/   # Hardhat (solc 0.8.24, viaIR: true) OpenFour Slot-3/Slot-5 modules, Hub, vBNB & 8/8 security tests
+└── web/         # Next.js 15 + Three.js WebGL + TradingView Lightweight Charts + browser snarkjs WASM + Nym mix-fetch
+```
+
+### Run Locally (100% Reproducible)
+```bash
+# 1. (Optional) Recompile Circom circuit & export verifier + browser artifacts
+cd circuits && npm install && node scripts/export-artifacts.mjs
+
+# 2. Compile Solidity contracts & run all 8/8 Hardhat security & attack tests
+cd ../contracts && npm install && npm test
+
+# 3. Run the web application (Zero VPS — reads live BSC Testnet via /api/bsc-chain & browser Nym mix-fetch)
+cd ../web && npm install && npm run dev
+```
+
+### Deploy Free to Vercel (Zero VPS)
+1. Import this GitHub repository in [Vercel](https://vercel.com/new).
+2. Set **Root Directory** to `web`.
+3. Click **Deploy** (zero environment variables required — Groth16 WASM artifacts, Nym CSP headers, and BSC Testnet contract addresses are bundled cleanly).
+
+---
+
+## 6. Transparency: Prior Work, Live vs Simulated, Limitations & Roadmap
+
+### Prior Work vs What Is New
+- **Prior Work Reused (Attributed):** `OpenFourTypes` & `IOpenFour*` interfaces (`four-meme-community/openfour-docs`), `circomlib` Poseidon & `GreaterEqThan` templates, `snarkjs`, OpenZeppelin `Clones` & `ERC20`, TradingView `lightweight-charts`, and `@nymproject/mix-fetch@3.1.2`.
+- **100% New Built for This Hackathon:** `eligibility.circom`, `ZKPrivacyTradeModule.sol` (non-reverting Slot-3 `evaluate()`), `ZKPrivacyCustomData.sol` (Slot-5 `afterHook()` + Anonymous Club Pass), `VeilFourLaunchHub.sol` + `VeilQuoteToken.sol`, real-time BSC Testnet `/api/bsc-chain` TradingView OHLC terminal, Anonymous Whale Card + third-party JSON verifier, and the 4-Part Nym Routing Report with fail-closed Leak Guard.
+
+### Explicit Live vs Simulated / Synthetic Labels
+- **Live Components:** Deployed BSC Testnet smart contracts & 5+ verified on-chain Groth16 transactions; real in-browser Groth16 WASM proving & verification; live TradingView Lightweight Charts OHLCV + `balanceOf()` Holders + BSCScan Trades synced directly from BSC Testnet (`0%` mock listings); 8/8 Hardhat security tests; real `@nymproject/mix-fetch@3.1.2` port-443 RPC routing over Nym Mixnet.
+- **Simulated / Synthetic Components:** 4-holder synthetic `4STOCK` Merkle snapshot fixture (`snapshot.json`) representing eligibility tiers without requiring mainnet purchases; single-party dev Powers-of-Tau setup (`pot13`); local `MockOpenFourCoreHarness` used alongside `VeilFourLaunchHub` in unit tests.
+
+### Known Limitations & Misuse Risks
+- **Fresh Wallet Gas Funding Link:** Funding a fresh buyer wallet directly from a user's main wallet links both addresses on-chain. *Mitigation:* fund fresh wallets via CEX withdrawal, shielded bridge, or gasless relayer (planned next milestone).
+- **Dev Ceremony & Merkle Depth:** Hackathon uses a single-party dev ceremony and depth-5 tree (32 leaves) for sub-second browser proving. *Production milestone:* multi-party Hermez Perpetual Powers of Tau + depth-20 tree (1M+ holders).
+- **Misuse Prevention:** VeilFour hides **who** qualifies, never **how much** is raised or what rules apply — `merkleRoot`, per-identity caps, supply, and every trade volume remain 100% publicly auditable on-chain.
+
+### Next Milestones
+1. Register `ZKPrivacyTradeModule` & `ZKPrivacyCustomData` directly into official **OpenFour Hub** factory presets + undergo **GoPlus** security audit.
+2. Add EIP-4337 / paymaster gasless relaying so fresh buyer wallets never need prior tBNB/BNB gas funding.
+3. Index live BNB Chain `4STOCK` / Four.meme holder snapshots automatically via decentralized Merkle oracle updates (depth 20).
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE).

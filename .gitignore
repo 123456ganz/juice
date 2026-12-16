@@ -1,0 +1,9 @@
+node_modules/
+.next/
+circuits/build/
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+.env
+.env.local
+*.log

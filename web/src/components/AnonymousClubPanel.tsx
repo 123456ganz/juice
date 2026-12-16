@@ -1,0 +1,439 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  Award,
+  ShieldCheck,
+  CheckCircle2,
+  XCircle,
+  Sparkles,
+  SearchCheck,
+  RefreshCw,
+  Copy,
+  Check,
+  Share2,
+} from 'lucide-react';
+import {
+  generateEligibilityProof,
+  generateRandomFreshWallet,
+  verifyExternalProof,
+  type GeneratedZKProof,
+  type SnapshotData,
+} from '@/lib/zkProver';
+
+interface AnonymousClubPanelProps {
+  snapshot: SnapshotData | null;
+  launchNullifier?: string | null;
+}
+
+const CLUB_EPOCH_SCOPE = '20261215';
+
+export function AnonymousClubPanel({ snapshot, launchNullifier }: AnonymousClubPanelProps) {
+  const [holderId, setHolderId] = useState('whale-alpha');
+  const [minThreshold, setMinThreshold] = useState(10000);
+  const [freshClaimant, setFreshClaimant] = useState<string>(
+    '0x4c18e9b2f7a3d0190c31a6e08d72f4b15e29a108'
+  );
+  const [clubProof, setClubProof] = useState<GeneratedZKProof | null>(null);
+  const [proving, setProving] = useState(false);
+  const [claimedEpochs, setClaimedEpochs] = useState<Record<string, boolean>>({});
+  const [claimStatus, setClaimStatus] = useState<string | null>(null);
+  const [copiedBundle, setCopiedBundle] = useState(false);
+
+  // Paste-JSON Third-Party Judge Verifier
+  const [pastedJson, setPastedJson] = useState<string>('');
+  const [verifyResult, setVerifyResult] = useState<{
+    valid: boolean;
+    verifyMs: number;
+    detail: string;
+  } | null>(null);
+
+  const holder = snapshot?.holders.find((h) => h.id === holderId) ?? snapshot?.holders[0] ?? null;
+
+  const tierTitle =
+    minThreshold >= 10000
+      ? 'WHALE 4STOCK VIP'
+      : minThreshold >= 1000
+        ? 'SILVER ECOSYSTEM'
+        : 'BRONZE COMMUNITY';
+
+  function serializeShareBundle(p: GeneratedZKProof) {
+    return JSON.stringify(
+      {
+        protocol: 'VeilFour-Groth16-v1',
+        claim: `${tierTitle} (>= ${p.minThreshold.toLocaleString()} pts)`,
+        epochScope: p.launchScope,
+        freshHolder: p.boundRecipient,
+        nullifierHash: p.nullifierHash,
+        publicSignals: p.publicSignals,
+        proof: p.proof,
+      },
+      null,
+      2
+    );
+  }
+
+  async function handleGenerateClubPass() {
+    if (!snapshot || !holder) return;
+    setProving(true);
+    setClaimStatus(null);
+    setVerifyResult(null);
+    try {
+      const proof = await generateEligibilityProof({
+        holder,
+        merkleRoot: snapshot.merkleRoot,
+        minThreshold,
+        launchScope: CLUB_EPOCH_SCOPE,
+        recipientAddress: freshClaimant,
+      });
+      setClubProof(proof);
+      setPastedJson(serializeShareBundle(proof));
+    } catch (err) {
+      setClaimStatus(err instanceof Error ? err.message : 'Failed to generate club proof.');
+    } finally {
+      setProving(false);
+    }
+  }
+
+  function handleClaimPass() {
+    if (!clubProof) return;
+    if (claimedEpochs[clubProof.nullifierHash]) {
+      setClaimStatus(
+        'REJECTED: ClubPassAlreadyClaimed() — This identity already claimed a pass for Epoch 20261215.'
+      );
+      return;
+    }
+    setClaimedEpochs((prev) => ({ ...prev, [clubProof.nullifierHash]: true }));
+    setClaimStatus(
+      `PASS ISSUED: Anonymous ${tierTitle} Badge issued to ${clubProof.boundRecipient.slice(0, 10)}... without linking your main wallet.`
+    );
+  }
+
+  function handleCopyShareBundle() {
+    if (!clubProof) return;
+    navigator.clipboard.writeText(serializeShareBundle(clubProof));
+    setCopiedBundle(true);
+    setTimeout(() => setCopiedBundle(false), 1800);
+  }
+
+  async function handleVerifyPastedBundle(tamper: boolean) {
+    try {
+      const parsed = JSON.parse(pastedJson) as {
+        proof: Record<string, unknown>;
+        publicSignals: string[];
+      };
+      if (!parsed.proof || !Array.isArray(parsed.publicSignals)) {
+        setVerifyResult({
+          valid: false,
+          verifyMs: 0,
+          detail: 'Invalid bundle format: missing proof or publicSignals.',
+        });
+        return;
+      }
+      const signals = [...parsed.publicSignals];
+      if (tamper && signals.length >= 3) {
+        signals[2] = (BigInt(signals[2]) + 1n).toString();
+      }
+      const res = await verifyExternalProof(parsed.proof, signals);
+      setVerifyResult({
+        valid: res.valid,
+        verifyMs: res.verifyMs,
+        detail: res.valid
+          ? `GROTH16 VALID (Verified in ${res.verifyMs}ms) — Cryptographically proven eligible without wallet link!`
+          : `GROTH16 REJECTED (${tamper ? 'Tampered threshold (+1) caught!' : 'Invalid proof or forged signal'})`,
+      });
+    } catch {
+      setVerifyResult({
+        valid: false,
+        verifyMs: 0,
+        detail: 'Malformed JSON — paste a valid VeilFour Proof Card JSON bundle.',
+      });
+    }
+  }
+
+  return (
+    <div className="w-full">
+      {/* Full-Width Header Band */}
+      <div className="w-full border-b border-white/[0.08] bg-[#07070D]/60 backdrop-blur-md">
+        <div className="mx-auto w-full max-w-[1440px] px-6 py-10 lg:px-14">
+          <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-violet-300">
+            Selective-Disclosure Portfolio Proof · Epoch #{CLUB_EPOCH_SCOPE}
+          </div>
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            Anonymous Holder Club &amp; Whale Card
+          </h1>
+          <p className="mt-2 max-w-2xl text-base text-zinc-400">
+            Mint a shareable, cryptographically verifiable Anonymous Whale Card proving your
+            4STOCK / Four.meme tier — and let anyone verify the JSON proof independently.
+          </p>
+        </div>
+      </div>
+
+      {/* Full-Width Split Pane */}
+      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 divide-y divide-white/[0.08] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        {/* Left: Claim Pass + Holographic Anonymous Whale Card */}
+        <div className="space-y-6 p-6 lg:col-span-7 lg:p-14">
+          <div className="flex items-center gap-2.5">
+            <Award className="h-5 w-5 text-violet-300" />
+            <h2 className="font-display text-xl font-semibold text-white">
+              Generate Shareable Anonymous Proof Card
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-zinc-300">
+                Private Portfolio Witness (On-Chain Merkle Leaf)
+              </label>
+              <select
+                value={holderId}
+                onChange={(e) => {
+                  setHolderId(e.target.value);
+                  setClubProof(null);
+                }}
+                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 text-sm text-white backdrop-blur-md outline-none focus:border-violet-400"
+              >
+                {(snapshot?.holders ?? []).map((h) => (
+                  <option key={h.id} value={h.id} className="bg-[#0A0A12]">
+                    {h.label.replace(' (Synthetic Demo)', '')} ({h.holdingBalance.toLocaleString()} pts)
+                  </option>
+                ))}
+              </select>
+              {holder && (
+                <p className="mt-2 font-mono-num text-xs text-zinc-500">
+                  Hidden basket: {holder.basketBreakdown}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-zinc-300">
+                Public Tier Claim (Exact Balance Hidden)
+              </label>
+              <select
+                value={minThreshold}
+                onChange={(e) => {
+                  setMinThreshold(Number(e.target.value));
+                  setClubProof(null);
+                }}
+                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 text-sm text-white backdrop-blur-md outline-none focus:border-violet-400"
+              >
+                <option value={100} className="bg-[#0A0A12]">
+                  Bronze Club · Prove Basket ≥ 100
+                </option>
+                <option value={1000} className="bg-[#0A0A12]">
+                  Silver Club · Prove Basket ≥ 1,000
+                </option>
+                <option value={10000} className="bg-[#0A0A12]">
+                  Whale 4STOCK VIP · Prove Basket ≥ 10,000
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <label className="text-sm font-medium text-zinc-300">
+                Anonymous Fresh Wallet (Bound to Card)
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setFreshClaimant(generateRandomFreshWallet());
+                  setClubProof(null);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Randomize Address
+              </button>
+            </div>
+            <input
+              type="text"
+              value={freshClaimant}
+              onChange={(e) => setFreshClaimant(e.target.value)}
+              className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 font-mono-num text-sm text-white backdrop-blur-md outline-none focus:border-violet-400"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={proving || !snapshot}
+              onClick={handleGenerateClubPass}
+              className="violet-pill-glow inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+            >
+              <Sparkles className="h-4 w-4" />
+              {proving ? 'Generating Proof Card...' : '1. Generate Anonymous Whale Card'}
+            </button>
+            <button
+              type="button"
+              disabled={!clubProof}
+              onClick={handleClaimPass}
+              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-6 py-3 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/[0.08] disabled:opacity-40"
+            >
+              2. Claim Club Pass
+            </button>
+          </div>
+
+          {claimStatus && (
+            <div
+              className={`rounded-xl border p-4 text-sm ${
+                claimStatus.startsWith('PASS')
+                  ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-200'
+                  : 'border-rose-400/35 bg-rose-400/10 text-rose-200'
+              }`}
+            >
+              {claimStatus}
+            </div>
+          )}
+
+          {/* Shareable Holographic Metallic Anonymous Whale Card */}
+          {clubProof && (
+            <div className="relative overflow-hidden rounded-2xl border border-violet-400/40 bg-gradient-to-br from-[#141024] via-[#0B0B14] to-[#1A1320] p-6 shadow-[0_20px_60px_-20px_rgba(124,58,237,0.55)]">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-violet-500/20 blur-3xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-[#F5B942]/15 blur-3xl"
+              />
+
+              <div className="relative z-10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-mono-num text-xs font-semibold tracking-[0.2em] text-[#F5B942]">
+                    <ShieldCheck className="h-4 w-4" />
+                    VEILFOUR VERIFIED PASS
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyShareBundle}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-xs font-medium text-white hover:bg-white/15"
+                  >
+                    {copiedBundle ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <Share2 className="h-3.5 w-3.5" />
+                    )}
+                    {copiedBundle ? 'Proof JSON Copied' : 'Share Proof JSON'}
+                  </button>
+                </div>
+
+                <div className="mt-5 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                  {tierTitle}
+                </div>
+                <div className="mt-1 font-mono-num text-xs text-violet-300">
+                  SELECTIVE DISCLOSURE · PROVEN HOLDINGS ≥ {clubProof.minThreshold.toLocaleString()} PTS
+                </div>
+
+                <div className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-4 font-mono-num text-xs">
+                  <div>
+                    <div className="text-[10px] uppercase text-zinc-500">Main Wallet Exposure</div>
+                    <div className="mt-0.5 font-semibold text-emerald-300">0% EXPOSED (ZK)</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-zinc-500">Scoped Club Nullifier</div>
+                    <div className="mt-0.5 truncate text-zinc-200">
+                      {clubProof.nullifierHash.slice(0, 16)}...
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Paste-JSON Independent Judge Verifier */}
+        <div className="space-y-5 p-6 lg:col-span-5 lg:p-10">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <SearchCheck className="h-5 w-5 text-violet-300" />
+              <h2 className="font-display text-lg font-semibold text-white">
+                Third-Party Proof Verifier
+              </h2>
+            </div>
+            {clubProof && (
+              <button
+                type="button"
+                onClick={() => setPastedJson(serializeShareBundle(clubProof))}
+                className="inline-flex items-center gap-1 text-xs font-medium text-violet-300 hover:underline"
+              >
+                <Copy className="h-3 w-3" /> Load Card JSON
+              </button>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A12]/75 p-4 backdrop-blur-md">
+            <div className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+              Cross-Scope Unlinkability Check
+            </div>
+            <div className="mt-3 space-y-2 font-mono-num text-xs">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                <span className="text-zinc-500">Launch Nullifier</span>
+                <span className="text-zinc-200">
+                  {launchNullifier ? `${launchNullifier.slice(0, 14)}...` : 'Generate in Studio'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                <span className="text-zinc-500">Club Nullifier</span>
+                <span className="text-violet-300">
+                  {clubProof ? `${clubProof.nullifierHash.slice(0, 14)}...` : 'Generate on left'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              Paste Shareable Proof JSON Bundle (Verifies Locally Against vKey)
+            </label>
+            <textarea
+              rows={7}
+              value={pastedJson}
+              onChange={(e) => setPastedJson(e.target.value)}
+              placeholder='Generate a Whale Card on the left or paste any VeilFour Groth16 JSON bundle here to verify...'
+              className="w-full rounded-xl border border-white/12 bg-[#07070D] p-3 font-mono-num text-[11px] text-zinc-200 outline-none focus:border-violet-400"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              disabled={!pastedJson.trim()}
+              onClick={() => handleVerifyPastedBundle(false)}
+              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-[#050507] transition hover:bg-zinc-200 disabled:opacity-40"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              Verify Pasted JSON
+            </button>
+            <button
+              type="button"
+              disabled={!pastedJson.trim()}
+              onClick={() => handleVerifyPastedBundle(true)}
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-rose-400/40 hover:text-rose-200 disabled:opacity-40"
+            >
+              Tamper Threshold (+1) &amp; Verify
+            </button>
+          </div>
+
+          {verifyResult && (
+            <div
+              className={`flex items-start gap-2.5 rounded-xl border p-4 font-mono-num text-xs leading-relaxed ${
+                verifyResult.valid
+                  ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-200'
+                  : 'border-rose-400/35 bg-rose-400/10 text-rose-200'
+              }`}
+            >
+              {verifyResult.valid ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              ) : (
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              )}
+              <span>{verifyResult.detail}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,29 @@
+{
+  "deployed": true,
+  "networkName": "bscTestnet",
+  "chainId": 97,
+  "explorerBaseUrl": "https://testnet.bscscan.com",
+  "rpcUrl443": "https://bsc-testnet-rpc.publicnode.com",
+  "deployer": "0xD9968B817e87a3105Fe4f3BfeA5E31d725Dd89ef",
+  "deployedAt": "2026-12-15T22:18:17.854Z",
+  "contracts": {
+    "quoteTokenVBNB": "0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B",
+    "groth16Verifier": "0xF6237eEd02f234cb2Fcf1aF410cC75096940f048",
+    "launchHub": "0xf007fC31b811D81822084432a29729B11FAE7391",
+    "flagshipToken": "0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138",
+    "flagshipTradeModule": "0x6Ea3b3D4Af0D6070Bc9b6b965C2C51Ec8438c45a",
+    "flagshipCustomData": "0xAf824477a9cC447a6BA2610DE2F24a1734E4e106",
+    "openFourCoreOfficialTestnet": "0xd6DAC7815A3B007822E0829bcDB3f193041285Db"
+  },
+  "flagshipLaunch": {
+    "name": "VeilFour 4STOCK Meme",
+    "symbol": "v4STK",
+    "merkleRoot": "20099121974219311600051158361411881962045712844236544058968487596950534477633",
+    "launchScope": "12345678901234567890",
+    "createTxHash": "0x0a21a4973cd8c93324951779906357061df008ff860182ea5d46a9155d0562af"
+  },
+  "verifiedTransactions": {
+    "zkBuyTxHash": "0x8a6fb6a0bb2e51a883c66b213f730683199427ff206de469eb86f165f96ee6b3",
+    "clubPassTxHash": "0xa0c13cb410692b0aa2f7c59d204d5536bc34406cd7efc1aa7b6e38c2099b7bc1"
+  }
+}

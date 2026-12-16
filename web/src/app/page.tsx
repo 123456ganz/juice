@@ -1,0 +1,282 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { Wallet, ExternalLink, Menu, X } from 'lucide-react';
+import { QuantumParticleScene, type SculptureMode } from '@/components/QuantumParticleScene';
+import { CustomCursor } from '@/components/CustomCursor';
+import { OverviewSection, type NavPage } from '@/components/OverviewSection';
+import { FairLaunchStudio } from '@/components/FairLaunchStudio';
+import { AnonymousClubPanel } from '@/components/AnonymousClubPanel';
+import { NymRoutingPanel } from '@/components/NymRoutingPanel';
+import { ArchitectureAuditPanel } from '@/components/ArchitectureAuditPanel';
+import { loadSnapshot, type GeneratedZKProof, type SnapshotData } from '@/lib/zkProver';
+import { installLeakGuard, type TunnelStatus } from '@/lib/nymMixnet';
+
+declare global {
+  interface Window {
+    ethereum?: {
+      request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+    };
+  }
+}
+
+export default function HomePage() {
+  const [activePage, setActivePage] = useState<NavPage>('overview');
+  const [sculptureMode, setSculptureMode] = useState<SculptureMode>('auto');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [snapshot, setSnapshot] = useState<SnapshotData | null>(null);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
+
+  const [connectedWallet, setConnectedWallet] = useState<string | null>(null);
+  const [latestLaunchProof, setLatestLaunchProof] = useState<GeneratedZKProof | null>(null);
+
+  const [tunnelStatus, setTunnelStatus] = useState<TunnelStatus>('idle');
+  const [setupMs, setSetupMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    installLeakGuard();
+    loadSnapshot()
+      .then(setSnapshot)
+      .catch((err) =>
+        setSnapshotError(err instanceof Error ? err.message : 'Failed to load ZK snapshot')
+      );
+  }, []);
+
+  function navigate(page: NavPage) {
+    setActivePage(page);
+    setMobileMenuOpen(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }
+
+  async function handleConnectWallet() {
+    if (typeof window === 'undefined' || !window.ethereum) {
+      alert(
+        'No EVM wallet detected. You can still test all Groth16 ZK proofs and Nym Mixnet routing using a generated fresh wallet.'
+      );
+      return;
+    }
+    try {
+      const accounts = (await window.ethereum.request({
+        method: 'eth_requestAccounts',
+      })) as string[];
+      if (accounts?.[0]) {
+        setConnectedWallet(accounts[0]);
+      }
+    } catch {
+      // User dismissed prompt
+    }
+  }
+
+  const navItems: { id: NavPage; label: string }[] = [
+    { id: 'overview', label: 'OVERVIEW' },
+    { id: 'launch', label: 'LAUNCH STUDIO' },
+    { id: 'club', label: 'HOLDER CLUB' },
+    { id: 'nym', label: 'NYM MIXNET' },
+    { id: 'audit', label: 'DOCS' },
+  ];
+
+  return (
+    <div className="relative flex min-h-screen w-full flex-col">
+      {/* 7,500-Particle Real-Time Three.js WebGL Background */}
+      <QuantumParticleScene
+        pageMode={activePage === 'overview' ? 'overview' : 'workspace'}
+        manualMode={sculptureMode}
+      />
+      <CustomCursor />
+
+      {/* Ultra-Minimal Floating Obsidian Navbar (Panel 2 Aesthetic) */}
+      <header className="sticky top-0 z-50 w-full border-b border-white/[0.06] bg-[#040407]/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-[72px] w-full max-w-[1440px] items-center justify-between gap-4 px-6 lg:px-16">
+          {/* Geometric Prism Brand */}
+          <button
+            type="button"
+            onClick={() => navigate('overview')}
+            className="flex shrink-0 items-center gap-3 whitespace-nowrap text-left transition hover:opacity-85"
+          >
+            <svg viewBox="0 0 28 28" className="h-7 w-7 shrink-0" fill="none">
+              <polygon
+                points="14,2 25,9 25,19 14,26 3,19 3,9"
+                stroke="#A78BFA"
+                strokeWidth="1.6"
+                fill="rgba(124,58,237,0.14)"
+              />
+              <polygon
+                points="14,7 20,14 14,21 8,14"
+                stroke="#F5B942"
+                strokeWidth="1.4"
+              />
+            </svg>
+            <span className="font-display text-sm font-bold tracking-[0.22em] text-white">
+              VEILFOUR
+            </span>
+          </button>
+
+          {/* Uppercase Tracked Micro-Links */}
+          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main Navigation">
+            {navItems.map((item) => {
+              const active = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate(item.id)}
+                  className={`shrink-0 whitespace-nowrap font-mono-num text-[11px] font-medium tracking-[0.18em] transition ${
+                    active ? 'text-white' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <span className="relative py-1">
+                    {item.label}
+                    {active && (
+                      <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-violet-400 to-[#F5B942]" />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Violet Pill CTA */}
+          <div className="flex shrink-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={handleConnectWallet}
+              className="violet-pill-glow inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] px-5 py-2 text-xs font-semibold tracking-wider text-white transition hover:brightness-110"
+            >
+              <Wallet className="h-3.5 w-3.5 shrink-0" />
+              {connectedWallet
+                ? `${connectedWallet.slice(0, 6)}...${connectedWallet.slice(-4)}`
+                : 'CONNECT WALLET'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Toggle Menu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-zinc-200 lg:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="border-t border-white/[0.08] bg-[#07070D]/95 px-6 py-4 backdrop-blur-xl lg:hidden">
+            <div className="flex flex-col gap-1.5">
+              {navItems.map((item) => {
+                const active = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigate(item.id)}
+                    className={`rounded-lg px-4 py-2.5 text-left font-mono-num text-xs tracking-[0.18em] ${
+                      active
+                        ? 'bg-violet-600/20 text-white'
+                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-white'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main className="relative z-10 w-full flex-1">
+        {snapshotError && (
+          <div className="mx-auto max-w-[1440px] px-6 pt-6 lg:px-16">
+            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-sm text-rose-200">
+              ZK Snapshot load notice: {snapshotError}
+            </div>
+          </div>
+        )}
+
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.35 }}
+          className="w-full"
+        >
+          <div className={activePage === 'overview' ? 'block' : 'hidden'}>
+            <OverviewSection
+              onNavigate={navigate}
+              sculptureMode={sculptureMode}
+              onSculptureModeChange={setSculptureMode}
+              nymConnected={tunnelStatus === 'connected'}
+              zkReady={Boolean(snapshot)}
+            />
+          </div>
+
+          <div className={activePage === 'launch' ? 'block' : 'hidden'}>
+            <FairLaunchStudio
+              snapshot={snapshot}
+              connectedWallet={connectedWallet}
+              nymConnected={tunnelStatus === 'connected'}
+              onProofGenerated={setLatestLaunchProof}
+              onGoToNym={() => navigate('nym')}
+            />
+          </div>
+
+          <div className={activePage === 'club' ? 'block' : 'hidden'}>
+            <AnonymousClubPanel
+              snapshot={snapshot}
+              launchNullifier={latestLaunchProof?.nullifierHash ?? null}
+            />
+          </div>
+
+          <div className={activePage === 'nym' ? 'block' : 'hidden'}>
+            <NymRoutingPanel
+              tunnelStatus={tunnelStatus}
+              setupMs={setupMs}
+              onTunnelStateChange={(st, ms) => {
+                setTunnelStatus(st);
+                if (ms !== null) setSetupMs(ms);
+              }}
+            />
+          </div>
+
+          <div className={activePage === 'audit' ? 'block' : 'hidden'}>
+            <ArchitectureAuditPanel />
+          </div>
+        </motion.div>
+      </main>
+
+      {/* Minimal Footer */}
+      <footer className="relative z-10 w-full border-t border-white/[0.06] bg-[#040407]/80 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-7 text-xs text-zinc-500 lg:px-16">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-display font-bold tracking-[0.2em] text-white">VEILFOUR</span>
+            <span>·</span>
+            <span>MIT License · Built for BNB Chain Privacy Hackathon (Four.meme + Nym)</span>
+          </div>
+          <div className="flex items-center gap-6 font-mono-num text-[11px]">
+            <a
+              href="https://github.com/four-meme-community/openfour-docs"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-violet-300"
+            >
+              OpenFour Docs <ExternalLink className="h-3 w-3" />
+            </a>
+            <a
+              href="https://nym.com/docs/developers/mix-fetch"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-violet-300"
+            >
+              Nym mix-fetch <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
