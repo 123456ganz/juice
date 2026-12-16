@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Award,
   ShieldCheck,
@@ -12,6 +12,7 @@ import {
   Copy,
   Check,
   Share2,
+  ExternalLink,
 } from 'lucide-react';
 import {
   generateEligibilityProof,
@@ -20,25 +21,40 @@ import {
   type GeneratedZKProof,
   type SnapshotData,
 } from '@/lib/zkProver';
+import { claimAnonymousClubPassOnChain, DEPLOYED } from '@/lib/bscOnChain';
 
 interface AnonymousClubPanelProps {
   snapshot: SnapshotData | null;
+  connectedWallet?: string | null;
   launchNullifier?: string | null;
 }
 
-const CLUB_EPOCH_SCOPE = '20261215';
+const DEFAULT_EPOCHS = ['20261215', '20261216', '20261217'];
 
-export function AnonymousClubPanel({ snapshot, launchNullifier }: AnonymousClubPanelProps) {
+export function AnonymousClubPanel({
+  snapshot,
+  connectedWallet,
+  launchNullifier,
+}: AnonymousClubPanelProps) {
   const [holderId, setHolderId] = useState('whale-alpha');
   const [minThreshold, setMinThreshold] = useState(10000);
+  const [clubEpoch, setClubEpoch] = useState<string>('20261216');
   const [freshClaimant, setFreshClaimant] = useState<string>(
-    '0x4c18e9b2f7a3d0190c31a6e08d72f4b15e29a108'
+    connectedWallet || '0x4c18e9b2f7a3d0190c31a6e08d72f4b15e29a108'
   );
   const [clubProof, setClubProof] = useState<GeneratedZKProof | null>(null);
   const [proving, setProving] = useState(false);
-  const [claimedEpochs, setClaimedEpochs] = useState<Record<string, boolean>>({});
-  const [claimStatus, setClaimStatus] = useState<string | null>(null);
+  const [claimingOnChain, setClaimingOnChain] = useState(false);
+  const [claimTxHash, setClaimTxHash] = useState<string | null>(null);
+  const [claimStatus, setClaimStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [copiedBundle, setCopiedBundle] = useState(false);
+
+  useEffect(() => {
+    if (connectedWallet) {
+      setFreshClaimant(connectedWallet);
+      setClubProof(null);
+    }
+  }, [connectedWallet]);
 
   // Paste-JSON Third-Party Judge Verifier
   const [pastedJson, setPastedJson] = useState<string>('');
@@ -77,36 +93,57 @@ export function AnonymousClubPanel({ snapshot, launchNullifier }: AnonymousClubP
     if (!snapshot || !holder) return;
     setProving(true);
     setClaimStatus(null);
+    setClaimTxHash(null);
     setVerifyResult(null);
     try {
       const proof = await generateEligibilityProof({
         holder,
         merkleRoot: snapshot.merkleRoot,
         minThreshold,
-        launchScope: CLUB_EPOCH_SCOPE,
+        launchScope: clubEpoch,
         recipientAddress: freshClaimant,
       });
       setClubProof(proof);
       setPastedJson(serializeShareBundle(proof));
     } catch (err) {
-      setClaimStatus(err instanceof Error ? err.message : 'Failed to generate club proof.');
+      setClaimStatus({
+        ok: false,
+        msg: err instanceof Error ? err.message : 'Failed to generate club proof.',
+      });
     } finally {
       setProving(false);
     }
   }
 
-  function handleClaimPass() {
+  async function handleClaimPassOnChain() {
     if (!clubProof) return;
-    if (claimedEpochs[clubProof.nullifierHash]) {
-      setClaimStatus(
-        'REJECTED: ClubPassAlreadyClaimed() — This identity already claimed a pass for Epoch 20261215.'
-      );
-      return;
+    setClaimingOnChain(true);
+    setClaimStatus(null);
+    try {
+      const { txHash } = await claimAnonymousClubPassOnChain({
+        pA: clubProof.pA,
+        pB: clubProof.pB,
+        pC: clubProof.pC,
+        nullifierHash: clubProof.nullifierHash,
+        minThreshold: clubProof.minThreshold,
+        clubEpoch,
+      });
+      setClaimTxHash(txHash);
+      setClaimStatus({
+        ok: true,
+        msg: `ON-CHAIN PASS MINTED: ${tierTitle} verified on BSC Testnet (Epoch #${clubEpoch}) with 0% main-wallet link!`,
+      });
+    } catch (err) {
+      const m = err instanceof Error ? err.message : 'On-chain club pass claim failed.';
+      setClaimStatus({
+        ok: false,
+        msg: m.includes('ClubPassAlreadyClaimed')
+          ? `REJECTED ON-CHAIN: ClubPassAlreadyClaimed() — Identity already claimed Epoch #${clubEpoch}. Switch epoch to test a new claim!`
+          : m,
+      });
+    } finally {
+      setClaimingOnChain(false);
     }
-    setClaimedEpochs((prev) => ({ ...prev, [clubProof.nullifierHash]: true }));
-    setClaimStatus(
-      `PASS ISSUED: Anonymous ${tierTitle} Badge issued to ${clubProof.boundRecipient.slice(0, 10)}... without linking your main wallet.`
-    );
   }
 
   function handleCopyShareBundle() {
@@ -157,7 +194,7 @@ export function AnonymousClubPanel({ snapshot, launchNullifier }: AnonymousClubP
       <div className="w-full border-b border-white/[0.08] bg-[#07070D]/60 backdrop-blur-md">
         <div className="mx-auto w-full max-w-[1440px] px-6 py-10 lg:px-14">
           <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-violet-300">
-            Selective-Disclosure Portfolio Proof · Epoch #{CLUB_EPOCH_SCOPE}
+            Selective-Disclosure Portfolio Proof · Live BSC Testnet Epoch #{clubEpoch}
           </div>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             Anonymous Holder Club &amp; Whale Card
@@ -231,28 +268,55 @@ export function AnonymousClubPanel({ snapshot, launchNullifier }: AnonymousClubP
             </div>
           </div>
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label className="text-sm font-medium text-zinc-300">
-                Anonymous Fresh Wallet (Bound to Card)
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setFreshClaimant(generateRandomFreshWallet());
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <div className="mb-2 flex items-center justify-between">
+                <label className="text-sm font-medium text-zinc-300">
+                  Anonymous Fresh Wallet (Must Match MetaMask for On-Chain Claim)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFreshClaimant(connectedWallet || generateRandomFreshWallet());
+                    setClubProof(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />{' '}
+                  {connectedWallet ? 'Use Connected Wallet' : 'Randomize Address'}
+                </button>
+              </div>
+              <input
+                type="text"
+                value={freshClaimant}
+                onChange={(e) => {
+                  setFreshClaimant(e.target.value);
                   setClubProof(null);
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white"
-              >
-                <RefreshCw className="h-3.5 w-3.5" /> Randomize Address
-              </button>
+                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 font-mono-num text-sm text-white backdrop-blur-md outline-none focus:border-violet-400"
+              />
             </div>
-            <input
-              type="text"
-              value={freshClaimant}
-              onChange={(e) => setFreshClaimant(e.target.value)}
-              className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 font-mono-num text-sm text-white backdrop-blur-md outline-none focus:border-violet-400"
-            />
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-zinc-300">
+                Club Epoch Scope
+              </label>
+              <select
+                value={clubEpoch}
+                onChange={(e) => {
+                  setClubEpoch(e.target.value);
+                  setClubProof(null);
+                  setClaimTxHash(null);
+                }}
+                className="w-full rounded-xl border border-white/12 bg-[#0A0A12]/75 px-4 py-3 font-mono-num text-sm text-white outline-none focus:border-violet-400"
+              >
+                {DEFAULT_EPOCHS.map((ep) => (
+                  <option key={ep} value={ep} className="bg-[#0A0A12]">
+                    Epoch #{ep}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-3">
@@ -267,23 +331,33 @@ export function AnonymousClubPanel({ snapshot, launchNullifier }: AnonymousClubP
             </button>
             <button
               type="button"
-              disabled={!clubProof}
-              onClick={handleClaimPass}
-              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-6 py-3 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/[0.08] disabled:opacity-40"
+              disabled={!clubProof || claimingOnChain}
+              onClick={handleClaimPassOnChain}
+              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#050507] transition hover:bg-zinc-200 disabled:opacity-40"
             >
-              2. Claim Club Pass
+              {claimingOnChain ? 'Confirming on BSC Testnet...' : '2. Claim Pass On-Chain (BSC Testnet)'}
             </button>
           </div>
 
           {claimStatus && (
             <div
-              className={`rounded-xl border p-4 text-sm ${
-                claimStatus.startsWith('PASS')
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-sm ${
+                claimStatus.ok
                   ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-200'
                   : 'border-rose-400/35 bg-rose-400/10 text-rose-200'
               }`}
             >
-              {claimStatus}
+              <span>{claimStatus.msg}</span>
+              {claimTxHash && (
+                <a
+                  href={`${DEPLOYED.explorerBaseUrl}/tx/${claimTxHash}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-mono-num text-xs underline"
+                >
+                  View on BSCScan <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
             </div>
           )}
 

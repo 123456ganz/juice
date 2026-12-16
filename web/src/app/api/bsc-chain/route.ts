@@ -128,7 +128,7 @@ export async function GET(req: NextRequest) {
       transport: http(RPC_URL, { timeout: 15_000 }),
     });
 
-    const [latestBlock, allLaunches, walletVbnbWei] = await Promise.all([
+    const [latestBlock, allLaunches, walletVbnbWei, walletTxCount, walletTbnbWei] = await Promise.all([
       client.getBlockNumber(),
       client.readContract({
         address: hubAddr,
@@ -143,6 +143,8 @@ export async function GET(req: NextRequest) {
             args: [walletAddr],
           })
         : Promise.resolve(0n),
+      walletAddr ? client.getTransactionCount({ address: walletAddr }) : Promise.resolve(0),
+      walletAddr ? client.getBalance({ address: walletAddr }) : Promise.resolve(0n),
     ]);
 
     const latestBlockObj = await client.getBlock({ blockNumber: latestBlock });
@@ -413,6 +415,8 @@ export async function GET(req: NextRequest) {
       hubAddress: hubAddr,
       vbnbAddress: vbnbAddr,
       walletVbnbBalance: Number(formatEther(walletVbnbWei)),
+      walletTxCount: Number(walletTxCount),
+      walletTbnbBalance: Number(formatEther(walletTbnbWei)),
       launches: launches.reverse(), // newest launches first
     });
   } catch (err) {

@@ -228,6 +228,7 @@ export default function HomePage() {
           <div className={activePage === 'club' ? 'block' : 'hidden'}>
             <AnonymousClubPanel
               snapshot={snapshot}
+              connectedWallet={connectedWallet}
               launchNullifier={latestLaunchProof?.nullifierHash ?? null}
             />
           </div>

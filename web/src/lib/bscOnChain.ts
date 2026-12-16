@@ -103,6 +103,23 @@ export const LAUNCH_HUB_ABI = [
   },
 ] as const;
 
+export const CUSTOM_DATA_ABI = [
+  {
+    type: 'function',
+    name: 'claimAnonymousClubPass',
+    inputs: [
+      { name: 'pA', type: 'uint256[2]' },
+      { name: 'pB', type: 'uint256[2][2]' },
+      { name: 'pC', type: 'uint256[2]' },
+      { name: 'nullifierHash', type: 'uint256' },
+      { name: 'minThreshold', type: 'uint256' },
+      { name: 'clubEpoch', type: 'uint256' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+] as const;
+
 export async function ensureBscTestnetWallet(): Promise<{
   account: Address;
   walletClient: ReturnType<typeof createWalletClient>;
@@ -308,4 +325,45 @@ export async function createPrivateLaunchOnChain(params: {
     }
   }
   return { txHash, deployedTokenAddress };
+}
+
+export async function claimAnonymousClubPassOnChain(params: {
+  pA: [string, string];
+  pB: [[string, string], [string, string]];
+  pC: [string, string];
+  nullifierHash: string;
+  minThreshold: number;
+  clubEpoch: string;
+}): Promise<{ txHash: Hex }> {
+  if (!DEPLOYED.deployed || !DEPLOYED.contracts.flagshipCustomData) {
+    throw new Error('BSC Testnet ZKPrivacyCustomData contract not deployed.');
+  }
+  const { account, walletClient, publicClient } = await ensureBscTestnetWallet();
+  const txHash = await walletClient.writeContract({
+    account,
+    chain: bscTestnet,
+    address: DEPLOYED.contracts.flagshipCustomData as Address,
+    abi: CUSTOM_DATA_ABI,
+    functionName: 'claimAnonymousClubPass',
+    args: [
+      [BigInt(params.pA[0]), BigInt(params.pA[1])],
+      [
+        [BigInt(params.pB[0][0]), BigInt(params.pB[0][1])],
+        [BigInt(params.pB[1][0]), BigInt(params.pB[1][1])],
+      ],
+      [BigInt(params.pC[0]), BigInt(params.pC[1])],
+      BigInt(params.nullifierHash),
+      BigInt(params.minThreshold),
+      BigInt(params.clubEpoch),
+    ],
+  });
+  const receipt = await publicClient.waitForTransactionReceipt({
+    hash: txHash,
+    timeout: 60_000,
+    pollingInterval: 1_500,
+  });
+  if (receipt.status === 'reverted') {
+    throw new Error('On-chain claim reverted (check recipient binding or replay epoch).');
+  }
+  return { txHash };
 }
