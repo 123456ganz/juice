@@ -8,17 +8,28 @@ export function ArchitectureAuditPanel() {
     <div className="w-full">
       {/* Full-Width Header Band */}
       <div className="w-full border-b border-white/[0.08] bg-[#09090B]/70 backdrop-blur-md">
-        <div className="mx-auto w-full max-w-[1440px] px-6 py-10 lg:px-14">
-          <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-[#F5C400]">
-            Solidity 0.8.24 · viaIR: true · 10/10 Hardhat Security Tests Passing
+        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-end justify-between gap-6 px-6 py-10 lg:px-14">
+          <div>
+            <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-[#F5C400]">
+              Solidity 0.8.24 · viaIR: true · 10/10 Hardhat Security Tests Passing
+            </div>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              Architecture, Threat Model &amp; Transparency
+            </h1>
+            <p className="mt-2 max-w-3xl text-base text-zinc-400">
+              Exact OpenFour 6-slot module integration, formal threat model matrix, prior work
+              attribution, and explicit live vs simulated labels.
+            </p>
           </div>
-          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Architecture, Threat Model &amp; Transparency
-          </h1>
-          <p className="mt-2 max-w-3xl text-base text-zinc-400">
-            Exact OpenFour 6-slot module integration, formal threat model matrix, prior work
-            attribution, and explicit live vs simulated labels.
-          </p>
+          <a
+            href="https://github.com/123456ganz/juice"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-full border border-[#F5C400]/35 bg-[#F0B90B]/10 px-5 py-2.5 font-mono-num text-xs font-semibold text-[#FFE14D] transition hover:border-[#F5C400]/70 hover:bg-[#F0B90B]/20"
+          >
+            GitHub Repository (MIT)
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
         </div>
       </div>
 

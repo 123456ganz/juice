@@ -86,6 +86,15 @@ export function OverviewSection({
                 />
                 {nymConnected ? 'Nym Mixnet Active' : 'Zero-VPS Mixnet'}
               </span>
+              <a
+                href="https://github.com/123456ganz/juice"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-[#FFE14D]"
+              >
+                Open Source (GitHub)
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
             </div>
           </div>
         </div>
