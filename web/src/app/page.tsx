@@ -280,6 +280,8 @@ export default function HomePage() {
 
           <div className={activePage === 'nym' ? 'block' : 'hidden'}>
             <NymRoutingPanel
+              isActive={activePage === 'nym'}
+              connectedWallet={connectedWallet}
               tunnelStatus={tunnelStatus}
               setupMs={setupMs}
               onTunnelStateChange={(st, ms) => {

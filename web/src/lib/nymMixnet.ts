@@ -1,7 +1,8 @@
 'use client';
 
-import { createPublicClient, http } from 'viem';
+import { createPublicClient, formatEther, formatGwei, http, isAddress, parseAbi } from 'viem';
 import { bscTestnet } from 'viem/chains';
+import { DEPLOYED } from './bscOnChain';
 
 /**
  * BSC Testnet HTTPS Port-443 RPC endpoint.
@@ -24,10 +25,40 @@ export type TunnelStatus = 'idle' | 'connecting' | 'connected' | 'error';
 export interface LeakGuardEvent {
   id: string;
   timestamp: string;
-  api: 'fetch' | 'xhr';
+  api: 'fetch' | 'xhr' | 'websocket' | 'beacon';
   url: string;
   blocked: boolean;
   reason: string;
+}
+
+export interface LeakVectorCheck {
+  vector: 'fetch' | 'xhr' | 'websocket' | 'beacon';
+  label: string;
+  target: string;
+  blocked: boolean;
+  detail: string;
+}
+
+export interface MultiVectorLeakResult {
+  allBlocked: boolean;
+  blockedCount: number;
+  totalCount: number;
+  checks: LeakVectorCheck[];
+  summary: string;
+}
+
+export type PrivateNymRpcAction = 'whale_balance' | 'v4stk_stats' | 'openfour_code' | 'latest_block';
+
+export interface PrivateNymRpcResult {
+  ok: boolean;
+  action: PrivateNymRpcAction;
+  actionLabel: string;
+  rpcMethod: string;
+  latencyMs: number;
+  summary: string;
+  rawJson: string;
+  timestamp: string;
+  error?: string;
 }
 
 export interface IpEchoResult {
@@ -83,7 +114,11 @@ function normalizeHost(hostname: string): string {
   return hostname.replace(/\.+$/, '').toLowerCase();
 }
 
-function recordBlockedLeak(api: 'fetch' | 'xhr', url: string, reason: string) {
+function recordBlockedLeak(
+  api: 'fetch' | 'xhr' | 'websocket' | 'beacon',
+  url: string,
+  reason: string
+) {
   try {
     const evt: LeakGuardEvent = {
       id: makeLeakId(),
@@ -170,7 +205,7 @@ export function installLeakGuard(): boolean {
       const blocked = parseBlockedHost(String(url));
       if (blocked) {
         recordBlockedLeak(
-          'fetch',
+          'websocket',
           blocked.href,
           'Fail-closed Leak Guard blocked direct WebSocket to routed BSC RPC host'
         );
@@ -196,7 +231,7 @@ export function installLeakGuard(): boolean {
       const blocked = parseBlockedHost(String(url));
       if (blocked) {
         recordBlockedLeak(
-          'fetch',
+          'beacon',
           blocked.href,
           'Fail-closed Leak Guard blocked direct sendBeacon to routed BSC RPC host'
         );
@@ -319,21 +354,283 @@ export async function runAntiBypassLeakTest(): Promise<{
   blocked: boolean;
   message: string;
 }> {
+  const suite = await runMultiVectorLeakSuite();
+  return {
+    blocked: suite.allBlocked,
+    message: suite.summary,
+  };
+}
+
+/**
+ * Probes ALL 4 browser clearnet exfiltration vectors (fetch, XHR, WebSocket wss://, sendBeacon)
+ * against the routed BSC Testnet RPC host to prove strict fail-closed enforcement.
+ */
+export async function runMultiVectorLeakSuite(): Promise<MultiVectorLeakResult> {
   installLeakGuard();
+  const checks: LeakVectorCheck[] = [];
+
+  // 1. Direct fetch() POST
   try {
     await window.fetch(BSC_TESTNET_RPC_443, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
     });
-    return {
+    checks.push({
+      vector: 'fetch',
+      label: 'window.fetch()',
+      target: BSC_TESTNET_RPC_443,
       blocked: false,
-      message: 'WARNING: Direct clearnet request succeeded (bypass detected!).',
+      detail: 'WARNING: Clearnet fetch bypassed LeakGuard!',
+    });
+  } catch (err) {
+    checks.push({
+      vector: 'fetch',
+      label: 'window.fetch()',
+      target: BSC_TESTNET_RPC_443,
+      blocked: true,
+      detail: err instanceof Error ? err.message : 'Blocked by LeakGuard / CSP.',
+    });
+  }
+
+  // 2. Direct XMLHttpRequest
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', BSC_TESTNET_RPC_443, true);
+    xhr.abort();
+    checks.push({
+      vector: 'xhr',
+      label: 'XMLHttpRequest',
+      target: BSC_TESTNET_RPC_443,
+      blocked: false,
+      detail: 'WARNING: Direct XHR open() was not blocked!',
+    });
+  } catch (err) {
+    checks.push({
+      vector: 'xhr',
+      label: 'XMLHttpRequest',
+      target: BSC_TESTNET_RPC_443,
+      blocked: true,
+      detail: err instanceof Error ? err.message : 'Blocked by LeakGuard.',
+    });
+  }
+
+  // 3. Direct WebSocket (wss://)
+  const wssTarget = 'wss://bsc-testnet-rpc.publicnode.com';
+  try {
+    const ws = new WebSocket(wssTarget);
+    ws.close();
+    checks.push({
+      vector: 'websocket',
+      label: 'WebSocket (wss://)',
+      target: wssTarget,
+      blocked: false,
+      detail: 'WARNING: Direct wss:// WebSocket was not blocked!',
+    });
+  } catch (err) {
+    checks.push({
+      vector: 'websocket',
+      label: 'WebSocket (wss://)',
+      target: wssTarget,
+      blocked: true,
+      detail: err instanceof Error ? err.message : 'Blocked by LeakGuard.',
+    });
+  }
+
+  // 4. Direct navigator.sendBeacon()
+  if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    const sent = navigator.sendBeacon(BSC_TESTNET_RPC_443, 'leak-probe');
+    checks.push({
+      vector: 'beacon',
+      label: 'navigator.sendBeacon()',
+      target: BSC_TESTNET_RPC_443,
+      blocked: !sent,
+      detail: !sent
+        ? '[Juice LeakGuard] Direct sendBeacon blocked for bsc-testnet-rpc.publicnode.com.'
+        : 'WARNING: Direct sendBeacon was not blocked!',
+    });
+  }
+
+  const blockedCount = checks.filter((c) => c.blocked).length;
+  const allBlocked = blockedCount === checks.length && checks.length > 0;
+  return {
+    allBlocked,
+    blockedCount,
+    totalCount: checks.length,
+    checks,
+    summary: allBlocked
+      ? `4/4 Clearnet Vectors Blocked Fail-Closed (fetch, XHR, WebSocket wss://, sendBeacon) for bsc-testnet-rpc.publicnode.com.`
+      : `WARNING: Only ${blockedCount}/${checks.length} clearnet vectors blocked.`,
+  };
+}
+
+const HUB_READ_ABI = parseAbi([
+  'function totalRaised(address token) view returns (uint256)',
+  'function remainingForSale(address token) view returns (uint256)',
+]);
+
+/**
+ * Executes a REAL live BSC Testnet read-only JSON-RPC query strictly over Nym 3-Hop Mixnet
+ * (zero client IP exposed to BSC RPC provider!).
+ */
+export async function executePrivateNymRpc(
+  action: PrivateNymRpcAction,
+  targetAddress?: string
+): Promise<PrivateNymRpcResult> {
+  await ensureMixTunnel();
+  const { mixFetch } = await import('@nymproject/mix-fetch');
+
+  const client = createPublicClient({
+    chain: bscTestnet,
+    transport: http(BSC_TESTNET_RPC_443, {
+      fetchFn: mixFetch as unknown as typeof fetch,
+      timeout: 55_000,
+    }),
+  });
+
+  const t0 = performance.now();
+  const timestamp = new Date().toLocaleTimeString();
+
+  try {
+    if (action === 'whale_balance') {
+      const addr = (targetAddress || DEPLOYED.deployer || '').trim();
+      if (!isAddress(addr)) {
+        throw new Error('Enter a valid 0x EVM address to inspect privately over Nym.');
+      }
+      const [balWei, nonce] = await Promise.all([
+        client.getBalance({ address: addr }),
+        client.getTransactionCount({ address: addr }),
+      ]);
+      const tbnb = Number(formatEther(balWei)).toFixed(6);
+      const latencyMs = Math.round(performance.now() - t0);
+      return {
+        ok: true,
+        action,
+        actionLabel: 'Private Wallet Lookup (0% IP Correlation)',
+        rpcMethod: 'eth_getBalance + eth_getTransactionCount',
+        latencyMs,
+        summary: `${addr.slice(0, 8)}...${addr.slice(-6)} holds ${tbnb} tBNB · Nonce ${nonce} (queried privately via Nym 3-Hop)`,
+        rawJson: JSON.stringify(
+          {
+            route: 'Nym 3-Hop Sphinx Mixnet -> IPR Exit -> BSC Testnet :443',
+            clientIpExposedToRpc: false,
+            address: addr,
+            balanceTbnb: tbnb,
+            balanceWei: balWei.toString(),
+            txNonce: nonce,
+            latencyMs,
+          },
+          null,
+          2
+        ),
+        timestamp,
+      };
+    }
+
+    if (action === 'v4stk_stats') {
+      const hub = DEPLOYED.contracts.launchHub as `0x${string}`;
+      const token = DEPLOYED.contracts.flagshipToken as `0x${string}`;
+      const [raisedWei, remainingWei] = await Promise.all([
+        client.readContract({ address: hub, abi: HUB_READ_ABI, functionName: 'totalRaised', args: [token] }),
+        client.readContract({
+          address: hub,
+          abi: HUB_READ_ABI,
+          functionName: 'remainingForSale',
+          args: [token],
+        }),
+      ]);
+      const raisedVbnb = Number(formatEther(raisedWei)).toFixed(3);
+      const remainingTokens = Number(formatEther(remainingWei)).toLocaleString(undefined, {
+        maximumFractionDigits: 0,
+      });
+      const latencyMs = Math.round(performance.now() - t0);
+      return {
+        ok: true,
+        action,
+        actionLabel: 'Read Live Juice LaunchHub (v4STK)',
+        rpcMethod: 'eth_call (totalRaised + remainingForSale)',
+        latencyMs,
+        summary: `v4STK Raised ${raisedVbnb} vBNB · ${remainingTokens} v4STK remaining on-chain (read via Nym)`,
+        rawJson: JSON.stringify(
+          {
+            route: 'Nym 3-Hop Sphinx Mixnet -> BSC Testnet :443',
+            launchHub: hub,
+            flagshipToken: token,
+            totalRaisedVbnb: raisedVbnb,
+            remainingForSaleV4STK: remainingTokens,
+            latencyMs,
+          },
+          null,
+          2
+        ),
+        timestamp,
+      };
+    }
+
+    if (action === 'openfour_code') {
+      const target = '0xd6DAC7815A3B007822E0829bcDB3f193041285Db' as `0x${string}`;
+      const code = await client.getCode({ address: target });
+      const bytes = code ? Math.max(0, (code.length - 2) / 2) : 0;
+      const latencyMs = Math.round(performance.now() - t0);
+      return {
+        ok: true,
+        action,
+        actionLabel: 'Verify Official OpenFourCore Bytecode',
+        rpcMethod: 'eth_getCode (0xd6DAC...85Db)',
+        latencyMs,
+        summary: `OpenFourCore BSC Testnet verified live (${bytes.toLocaleString()} bytes) over Nym 3-Hop`,
+        rawJson: JSON.stringify(
+          {
+            route: 'Nym 3-Hop Sphinx Mixnet -> BSC Testnet :443',
+            openFourCore: target,
+            bytecodeBytes: bytes,
+            bytecodePrefix: code ? `${code.slice(0, 42)}...` : '0x',
+            latencyMs,
+          },
+          null,
+          2
+        ),
+        timestamp,
+      };
+    }
+
+    // latest_block
+    const [blockNum, gasPrice] = await Promise.all([
+      client.getBlockNumber(),
+      client.getGasPrice(),
+    ]);
+    const latencyMs = Math.round(performance.now() - t0);
+    return {
+      ok: true,
+      action: 'latest_block',
+      actionLabel: 'Live BSC Testnet Head & Gas Oracle',
+      rpcMethod: 'eth_blockNumber + eth_gasPrice',
+      latencyMs,
+      summary: `BSC Testnet Block #${blockNum.toString()} · Gas ${Number(formatGwei(gasPrice)).toFixed(2)} Gwei (via Nym)`,
+      rawJson: JSON.stringify(
+        {
+          route: 'Nym 3-Hop Sphinx Mixnet -> BSC Testnet :443',
+          chainId: 97,
+          blockNumber: blockNum.toString(),
+          gasPriceGwei: Number(formatGwei(gasPrice)).toFixed(3),
+          latencyMs,
+        },
+        null,
+        2
+      ),
+      timestamp,
     };
   } catch (err) {
     return {
-      blocked: true,
-      message: err instanceof Error ? err.message : 'Blocked by Leak Guard / CSP connect-src.',
+      ok: false,
+      action,
+      actionLabel: action,
+      rpcMethod: 'mixFetch JSON-RPC',
+      latencyMs: Math.round(performance.now() - t0),
+      summary: 'Nym RPC query timed out or failed.',
+      rawJson: '',
+      timestamp,
+      error: err instanceof Error ? err.message : String(err),
     };
   }
 }

@@ -512,7 +512,15 @@ export function FairLaunchStudio({
           encodedProof: currentProof?.encodedOpenFourProof || '0x',
         }),
       });
-      const data = await res.json();
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        allowed?: boolean;
+        blockNumber?: string;
+        nonRevertingCompliant?: boolean;
+        decodedError?: string;
+        rawRevertSelector?: string;
+      };
       if (!res.ok || !data.ok) {
         throw new Error(data.error || 'Defense probe failed on BSC Testnet.');
       }
@@ -524,11 +532,11 @@ export function FairLaunchStudio({
       setDefenseResults((prev) => [
         {
           scenario,
-          blockNumber: data.blockNumber,
+          blockNumber: data.blockNumber ?? '0',
           allowed: Boolean(data.allowed),
           nonRevertingCompliant: Boolean(data.nonRevertingCompliant),
-          decodedError: data.decodedError,
-          rawRevertSelector: data.rawRevertSelector,
+          decodedError: data.decodedError ?? 'Unknown',
+          rawRevertSelector: data.rawRevertSelector ?? '0x',
         },
         ...prev.slice(0, 5),
       ]);
