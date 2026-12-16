@@ -3,6 +3,7 @@ import {
   createPublicClient,
   http,
   parseEther,
+  encodeAbiParameters,
   decodeErrorResult,
   type Address,
   type Hex,
@@ -42,6 +43,8 @@ const TRADE_MODULE_ABI = [
         type: 'tuple',
         components: [
           { name: 'allowed', type: 'bool' },
+          { name: 'minAmount', type: 'uint256' },
+          { name: 'maxAmount', type: 'uint256' },
           {
             name: 'fees',
             type: 'tuple[]',
@@ -59,22 +62,67 @@ const TRADE_MODULE_ABI = [
 ] as const;
 
 const KNOWN_ERRORS_ABI = [
-  { type: 'error', name: 'ProofRequiredInPrivateWindow', inputs: [] },
-  { type: 'error', name: 'InvalidProofRecipient', inputs: [] },
+  { type: 'error', name: 'ProofRequired', inputs: [] },
+  { type: 'error', name: 'MalformedProofPayload', inputs: [{ name: 'byteLength', type: 'uint256' }] },
+  {
+    type: 'error',
+    name: 'InvalidProofRecipient',
+    inputs: [
+      { name: 'boundRecipient', type: 'address' },
+      { name: 'actualTrader', type: 'address' },
+    ],
+  },
+  { type: 'error', name: 'InvalidTierThreshold', inputs: [{ name: 'minThreshold', type: 'uint256' }] },
+  {
+    type: 'error',
+    name: 'NullifierQuotaExceeded',
+    inputs: [
+      { name: 'nullifierHash', type: 'uint256' },
+      { name: 'used', type: 'uint256' },
+      { name: 'cap', type: 'uint256' },
+    ],
+  },
   { type: 'error', name: 'InvalidZKProof', inputs: [] },
-  { type: 'error', name: 'NullifierQuotaExceeded', inputs: [] },
-  { type: 'error', name: 'InvalidTierFloor', inputs: [] },
-  { type: 'error', name: 'SellLockedDuringPrivateWindow', inputs: [] },
+  {
+    type: 'error',
+    name: 'SellLockedDuringPrivateWindow',
+    inputs: [{ name: 'unlockTimestamp', type: 'uint256' }],
+  },
+  { type: 'error', name: 'CustomDataNotConfigured', inputs: [] },
 ] as const;
 
 function decodeCustomRevert(revertData: Hex): string {
-  if (!revertData || revertData === '0x') return 'Allowed (No Error)';
+  if (!revertData || revertData === '0x') return 'No Revert Data';
   try {
     const decoded = decodeErrorResult({ abi: KNOWN_ERRORS_ABI, data: revertData });
     return `${decoded.errorName}()`;
   } catch {
     return `CustomError(${revertData.slice(0, 10)})`;
   }
+}
+
+function buildProbePayload(boundRecipient: Address): Hex {
+  return encodeAbiParameters(
+    [
+      { type: 'uint256[2]' },
+      { type: 'uint256[2][2]' },
+      { type: 'uint256[2]' },
+      { type: 'uint256' },
+      { type: 'uint256' },
+      { type: 'address' },
+    ],
+    [
+      [1n, 2n],
+      [
+        [1n, 2n],
+        [3n, 4n],
+      ],
+      [1n, 2n],
+      9876543210987654321n,
+      10000n,
+      boundRecipient,
+    ]
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -91,7 +139,10 @@ export async function POST(req: NextRequest) {
     const tradeModAddr = (body.tradeModule || deployedData.contracts.flagshipTradeModule) as Address;
     const legitBuyer = (body.buyerAddress || deployedData.deployer) as Address;
     const attackerBot = '0x000000000000000000000000000000000000b071' as Address;
-    const proofHex = (body.encodedProof || '0x') as Hex;
+    const realOrProbeProof: Hex =
+      body.encodedProof && body.encodedProof.length === 706
+        ? body.encodedProof
+        : buildProbePayload(legitBuyer);
 
     const client = createPublicClient({
       chain: bscTestnet,
@@ -106,17 +157,20 @@ export async function POST(req: NextRequest) {
     let isBuy = true;
     let curveQuote = parseEther('0.5');
     let amount = parseEther('500');
-    let proof: Hex = proofHex;
+    let proof: Hex = realOrProbeProof;
 
     if (body.scenario === 'mempool_theft') {
+      // Attacker copies legitimate buyer's 352-byte proof and submits from attackerBot -> InvalidProofRecipient()
       trader = attackerBot;
-      // Attacker copies user's real Groth16 proof bytes (or empty if none provided yet)
-      proof = proofHex !== '0x' ? proofHex : '0x';
+      proof = realOrProbeProof;
     } else if (body.scenario === 'sybil_overflow') {
+      // Legitimate buyer attempts 10 vBNB exceeding max 3.0 vBNB tier cap -> NullifierQuotaExceeded()
       trader = legitBuyer;
-      curveQuote = parseEther('10'); // Exceeds max 3.0 vBNB tier cap!
+      curveQuote = parseEther('10');
       amount = parseEther('10000');
+      proof = realOrProbeProof;
     } else if (body.scenario === 'sell_lock') {
+      // Early dump sell attempt during Private Window -> SellLockedDuringPrivateWindow()
       trader = legitBuyer;
       isBuy = false;
       curveQuote = parseEther('0.2');

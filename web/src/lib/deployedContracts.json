@@ -24,6 +24,63 @@
   },
   "verifiedTransactions": {
     "zkBuyTxHash": "0x8a6fb6a0bb2e51a883c66b213f730683199427ff206de469eb86f165f96ee6b3",
-    "clubPassTxHash": "0xa0c13cb410692b0aa2f7c59d204d5536bc34406cd7efc1aa7b6e38c2099b7bc1"
+    "clubPassTxHash": "0xa0c13cb410692b0aa2f7c59d204d5536bc34406cd7efc1aa7b6e38c2099b7bc1",
+    "flagshipTrades": [
+      {
+        "txHash": "0x8a6fb6a0bb2e51a883c66b213f730683199427ff206de469eb86f165f96ee6b3",
+        "trader": "0xD9968B817e87a3105Fe4f3BfeA5E31d725Dd89ef",
+        "isBuy": true,
+        "amount": 500,
+        "curveQuote": 0.5,
+        "totalFee": 0.00125,
+        "price": 0.001,
+        "blockNumber": 148697752,
+        "timestamp": 1797373100
+      },
+      {
+        "txHash": "0x1b1b397d03dbb145796b734456a87be025b7d0927325ac6a3d7eb8dd354a732c",
+        "trader": "0xD9968B817e87a3105Fe4f3BfeA5E31d725Dd89ef",
+        "isBuy": true,
+        "amount": 300,
+        "curveQuote": 0.3,
+        "totalFee": 0.0018,
+        "price": 0.001,
+        "blockNumber": 148733284,
+        "timestamp": 1797389124
+      },
+      {
+        "txHash": "0x0b9e4e1c27640eb2da6495c48da2ccaa1ad0be7d087ae05756da21108899b32c",
+        "trader": "0xD9968B817e87a3105Fe4f3BfeA5E31d725Dd89ef",
+        "isBuy": true,
+        "amount": 200,
+        "curveQuote": 0.2,
+        "totalFee": 0.002,
+        "price": 0.001,
+        "blockNumber": 148733328,
+        "timestamp": 1797389144
+      },
+      {
+        "txHash": "0x1aa765b4e91c99cc5bcf072c62cf47597fe2b7f7dbe7851790b0b277606167fc",
+        "trader": "0xD9968B817e87a3105Fe4f3BfeA5E31d725Dd89ef",
+        "isBuy": true,
+        "amount": 450,
+        "curveQuote": 0.45,
+        "totalFee": 0.001125,
+        "price": 0.001,
+        "blockNumber": 148733374,
+        "timestamp": 1797389165
+      },
+      {
+        "txHash": "0x493d697e709b5bfca2cee6ccf048d1e732460e18b7bb3ff0e64ca8e732f23949",
+        "trader": "0xD9968B817e87a3105Fe4f3BfeA5E31d725Dd89ef",
+        "isBuy": true,
+        "amount": 600,
+        "curveQuote": 0.6,
+        "totalFee": 0.0036,
+        "price": 0.001,
+        "blockNumber": 148733419,
+        "timestamp": 1797389185
+      }
+    ]
   }
 }

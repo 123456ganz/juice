@@ -344,31 +344,38 @@ export async function GET(req: NextRequest) {
             ),
           }));
 
-        // Include historical verified flagship buy tx if pruned from recent 4,000-block RPC window
+        // Preserve verified on-chain flagship trades if pruned beyond free RPC getLogs window
         const isFlagship =
           deployedData.contracts.flagshipToken &&
           tokenAddr.toLowerCase() === deployedData.contracts.flagshipToken.toLowerCase();
-        const verifiedBuyTx = (deployedData as { verifiedTransactions?: { zkBuyTxHash?: string } })
-          .verifiedTransactions?.zkBuyTxHash;
+        const verifiedFlagshipTrades = (
+          deployedData as {
+            verifiedTransactions?: {
+              flagshipTrades?: Array<{
+                txHash: string;
+                trader: string;
+                isBuy: boolean;
+                amount: number;
+                curveQuote: number;
+                totalFee: number;
+                price: number;
+                blockNumber: number;
+                timestamp: number;
+              }>;
+            };
+          }
+        ).verifiedTransactions?.flagshipTrades;
 
         const trades = [...tokenTrades];
-        if (
-          isFlagship &&
-          verifiedBuyTx &&
-          !trades.some((t) => t.txHash.toLowerCase() === verifiedBuyTx.toLowerCase())
-        ) {
-          trades.push({
-            token: tokenAddr.toLowerCase(),
-            trader: deployedData.deployer,
-            isBuy: true,
-            amount: 500,
-            curveQuote: 0.5,
-            totalFee: 0.00125,
-            price: 0.001,
-            blockNumber: Number(cfg.createBlock) + 12,
-            timestamp: Math.floor(new Date(deployedData.deployedAt || Date.now()).getTime() / 1000),
-            txHash: verifiedBuyTx,
-          });
+        if (isFlagship && Array.isArray(verifiedFlagshipTrades)) {
+          for (const vt of verifiedFlagshipTrades) {
+            if (!trades.some((t) => t.txHash.toLowerCase() === vt.txHash.toLowerCase())) {
+              trades.push({
+                token: tokenAddr.toLowerCase(),
+                ...vt,
+              });
+            }
+          }
         }
 
         trades.sort((a, b) => a.timestamp - b.timestamp);
