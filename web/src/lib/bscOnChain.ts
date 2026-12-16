@@ -8,7 +8,6 @@ import {
   type Hex,
   type Address,
   createPublicClient,
-  http,
 } from 'viem';
 import { bscTestnet } from 'viem/chains';
 import deployedData from './deployedContracts.json';
@@ -32,6 +31,16 @@ export const VBNB_ABI = [
     ],
     outputs: [{ type: 'bool' }],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'allowance',
+    inputs: [
+      { name: 'owner', type: 'address' },
+      { name: 'spender', type: 'address' },
+    ],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -134,9 +143,10 @@ export async function ensureBscTestnetWallet(): Promise<{
     chain: bscTestnet,
     transport: custom(window.ethereum),
   });
+  // Use custom(window.ethereum) instead of direct browser http() so Nym CSP & LeakGuard never block receipts!
   const publicClient = createPublicClient({
     chain: bscTestnet,
-    transport: http('https://bsc-testnet-rpc.publicnode.com'),
+    transport: custom(window.ethereum),
   });
 
   return { account, walletClient, publicClient };
@@ -154,7 +164,10 @@ export async function claimVbnbFaucetOnChain(): Promise<{ hash: Hex; balanceAfte
     abi: VBNB_ABI,
     functionName: 'claimFaucet',
   });
-  await publicClient.waitForTransactionReceipt({ hash });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000, pollingInterval: 1_500 });
+  if (receipt.status === 'reverted') {
+    throw new Error('Transaction reverted on BSC Testnet.');
+  }
   const bal = await publicClient.readContract({
     address: DEPLOYED.contracts.quoteTokenVBNB as Address,
     abi: VBNB_ABI,
@@ -178,15 +191,25 @@ export async function executePrivateBuyOnChain(params: {
   const tokenAmount = quoteWei * 1000n;
   const maxPay = (quoteWei * 105n) / 100n;
 
-  const approveHash = await walletClient.writeContract({
-    account,
-    chain: bscTestnet,
+  const currentAllowance = await publicClient.readContract({
     address: DEPLOYED.contracts.quoteTokenVBNB as Address,
     abi: VBNB_ABI,
-    functionName: 'approve',
-    args: [DEPLOYED.contracts.launchHub as Address, maxPay],
+    functionName: 'allowance',
+    args: [account, DEPLOYED.contracts.launchHub as Address],
   });
-  await publicClient.waitForTransactionReceipt({ hash: approveHash });
+
+  let approveHash: Hex = '0x0000000000000000000000000000000000000000000000000000000000000000';
+  if (currentAllowance < maxPay) {
+    approveHash = await walletClient.writeContract({
+      account,
+      chain: bscTestnet,
+      address: DEPLOYED.contracts.quoteTokenVBNB as Address,
+      abi: VBNB_ABI,
+      functionName: 'approve',
+      args: [DEPLOYED.contracts.launchHub as Address, maxPay],
+    });
+    await publicClient.waitForTransactionReceipt({ hash: approveHash, timeout: 60_000, pollingInterval: 1_500 });
+  }
 
   const buyHash = await walletClient.writeContract({
     account,
@@ -196,7 +219,7 @@ export async function executePrivateBuyOnChain(params: {
     functionName: 'buy',
     args: [params.tokenAddress, tokenAmount, maxPay, 0n, params.encodedProof],
   });
-  await publicClient.waitForTransactionReceipt({ hash: buyHash });
+  await publicClient.waitForTransactionReceipt({ hash: buyHash, timeout: 60_000, pollingInterval: 1_500 });
 
   return { approveHash, buyHash };
 }
@@ -219,7 +242,7 @@ export async function executePublicSellOnChain(params: {
     functionName: 'approve',
     args: [DEPLOYED.contracts.launchHub as Address, amountWei],
   });
-  await publicClient.waitForTransactionReceipt({ hash: approveHash });
+  await publicClient.waitForTransactionReceipt({ hash: approveHash, timeout: 60_000, pollingInterval: 1_500 });
 
   const sellHash = await walletClient.writeContract({
     account,
@@ -229,7 +252,7 @@ export async function executePublicSellOnChain(params: {
     functionName: 'sell',
     args: [params.tokenAddress, amountWei, 0n, 0n, '0x'],
   });
-  await publicClient.waitForTransactionReceipt({ hash: sellHash });
+  await publicClient.waitForTransactionReceipt({ hash: sellHash, timeout: 60_000, pollingInterval: 1_500 });
 
   return { approveHash, sellHash };
 }
@@ -272,7 +295,7 @@ export async function createPrivateLaunchOnChain(params: {
       true,
     ],
   });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 60_000, pollingInterval: 1_500 });
   let deployedTokenAddress: Address | null = null;
   for (const log of receipt.logs) {
     if (
