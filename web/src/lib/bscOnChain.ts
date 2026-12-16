@@ -6,6 +6,9 @@ import {
   parseEther,
   formatEther,
   decodeEventLog,
+  decodeErrorResult,
+  BaseError,
+  ContractFunctionRevertedError,
   type Hex,
   type Address,
   createPublicClient,
@@ -14,6 +17,188 @@ import { bscTestnet } from 'viem/chains';
 import deployedData from './deployedContracts.json';
 
 export const DEPLOYED = deployedData;
+
+// Safe per-tx gas ceiling well below BSC Testnet's EIP-7825 (16,777,216) cap
+const MAX_SAFE_TX_GAS = 8_000_000n;
+
+const ALL_CUSTOM_ERRORS_ABI = [
+  { type: 'error', name: 'ProofRequired', inputs: [] },
+  { type: 'error', name: 'MalformedProofPayload', inputs: [{ name: 'byteLength', type: 'uint256' }] },
+  {
+    type: 'error',
+    name: 'InvalidProofRecipient',
+    inputs: [
+      { name: 'boundRecipient', type: 'address' },
+      { name: 'actualTrader', type: 'address' },
+    ],
+  },
+  { type: 'error', name: 'InvalidTierThreshold', inputs: [{ name: 'minThreshold', type: 'uint256' }] },
+  {
+    type: 'error',
+    name: 'NullifierQuotaExceeded',
+    inputs: [
+      { name: 'nullifierHash', type: 'uint256' },
+      { name: 'used', type: 'uint256' },
+      { name: 'cap', type: 'uint256' },
+    ],
+  },
+  { type: 'error', name: 'InvalidZKProof', inputs: [] },
+  {
+    type: 'error',
+    name: 'SellLockedDuringPrivateWindow',
+    inputs: [{ name: 'unlockTimestamp', type: 'uint256' }],
+  },
+  { type: 'error', name: 'CustomDataNotConfigured', inputs: [] },
+  { type: 'error', name: 'TradeNotAllowed', inputs: [] },
+  {
+    type: 'error',
+    name: 'ClubPassAlreadyClaimed',
+    inputs: [
+      { name: 'clubEpoch', type: 'uint256' },
+      { name: 'nullifierHash', type: 'uint256' },
+    ],
+  },
+  { type: 'error', name: 'InvalidClubProof', inputs: [] },
+  { type: 'error', name: 'InvalidClubThreshold', inputs: [{ name: 'minThreshold', type: 'uint256' }] },
+] as const;
+
+function formatFriendlyError(err: unknown): Error {
+  let errorName: string | null = null;
+  let errorArgs: readonly unknown[] = [];
+
+  if (err instanceof BaseError) {
+    const revertErr = err.walk((e) => e instanceof ContractFunctionRevertedError);
+    if (revertErr instanceof ContractFunctionRevertedError) {
+      if (revertErr.data?.errorName) {
+        errorName = revertErr.data.errorName;
+        errorArgs = revertErr.data.args ?? [];
+      } else if (revertErr.raw && revertErr.raw !== '0x') {
+        try {
+          const decoded = decodeErrorResult({ abi: ALL_CUSTOM_ERRORS_ABI, data: revertErr.raw });
+          errorName = decoded.errorName;
+          errorArgs = decoded.args ?? [];
+        } catch {
+          // fall through
+        }
+      }
+    }
+  }
+
+  // Fallback hex signature match in raw error message
+  const rawMsg = err instanceof Error ? err.message : String(err);
+  if (!errorName) {
+    const hexMatch = rawMsg.match(/0x[0-9a-fA-F]{8,}/);
+    if (hexMatch) {
+      try {
+        const decoded = decodeErrorResult({
+          abi: ALL_CUSTOM_ERRORS_ABI,
+          data: hexMatch[0] as Hex,
+        });
+        errorName = decoded.errorName;
+        errorArgs = decoded.args ?? [];
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  if (errorName === 'NullifierQuotaExceeded') {
+    const used = typeof errorArgs[1] === 'bigint' ? Number(formatEther(errorArgs[1])) : null;
+    const cap = typeof errorArgs[2] === 'bigint' ? Number(formatEther(errorArgs[2])) : null;
+    if (used !== null && cap !== null) {
+      const rem = Math.max(0, cap - used);
+      return new Error(
+        `Sybil Quota Limit Reached (NullifierQuotaExceeded): This ZK identity already used ${used.toFixed(2)} / ${cap.toFixed(2)} vBNB on this token (remaining cap: ${rem.toFixed(2)} vBNB). Lower your buy amount to <= ${rem.toFixed(2)} vBNB or switch ZK Identity!`
+      );
+    }
+    return new Error(
+      'Sybil Quota Limit Reached (NullifierQuotaExceeded): This ZK identity exceeds the per-identity vBNB cap for this token. Lower your buy amount or switch ZK Identity.'
+    );
+  }
+  if (errorName === 'SellLockedDuringPrivateWindow') {
+    const ts = typeof errorArgs[0] === 'bigint' ? Number(errorArgs[0]) : null;
+    const unlockStr = ts ? new Date(ts * 1000).toLocaleTimeString() : 'Public Phase';
+    return new Error(
+      `Anti-Dump Sell Lock Active (SellLockedDuringPrivateWindow): Selling unlocks automatically at ${unlockStr} once the Private Window ends.`
+    );
+  }
+  if (errorName === 'InvalidProofRecipient') {
+    return new Error(
+      'Proof Recipient Mismatch (InvalidProofRecipient): Regenerate your Groth16 proof for your currently connected wallet.'
+    );
+  }
+  if (errorName === 'InvalidZKProof') {
+    return new Error(
+      'Invalid Groth16 Proof (InvalidZKProof): Regenerate your ZK proof for this exact token and Launch Scope.'
+    );
+  }
+  if (errorName === 'ProofRequired' || errorName === 'MalformedProofPayload') {
+    return new Error(
+      'ZK Proof Required: Generate your Groth16 Proof first before buying during the Private Window.'
+    );
+  }
+  if (errorName === 'ClubPassAlreadyClaimed') {
+    return new Error(
+      'ClubPassAlreadyClaimed(): This anonymous identity already claimed a pass for this Epoch. Switch to another Epoch to claim a new pass.'
+    );
+  }
+  if (errorName === 'InvalidClubProof' || errorName === 'InvalidClubThreshold') {
+    return new Error(
+      `${errorName}(): Regenerate your Anonymous Whale Card for the active wallet & threshold.`
+    );
+  }
+  if (/gas limit too high/i.test(rawMsg)) {
+    return new Error(
+      'Transaction would revert on-chain (exceeds BSC Testnet gas limit). Check your vBNB balance, remaining tier cap, or regenerate your ZK proof.'
+    );
+  }
+  if (/user rejected|denied transaction/i.test(rawMsg)) {
+    return new Error('Transaction rejected in wallet.');
+  }
+  return err instanceof Error ? err : new Error(rawMsg);
+}
+
+/**
+ * Runs pre-flight simulation + bounded gas estimation before invoking walletClient.writeContract
+ * so reverting transactions decode cleanly BEFORE MetaMask pops up with a broken 28M fallback gas limit.
+ */
+async function estimateBoundedGas(
+  publicClient: ReturnType<typeof createPublicClient>,
+  params: {
+    account: Address;
+    address: Address;
+    abi: readonly unknown[];
+    functionName: string;
+    args?: readonly unknown[];
+  },
+  fallbackGas: bigint
+): Promise<bigint> {
+  try {
+    await publicClient.simulateContract({
+      account: params.account,
+      address: params.address,
+      abi: params.abi,
+      functionName: params.functionName,
+      args: params.args,
+    } as Parameters<typeof publicClient.simulateContract>[0]);
+  } catch (simErr) {
+    throw formatFriendlyError(simErr);
+  }
+
+  try {
+    const est = await publicClient.estimateContractGas({
+      account: params.account,
+      address: params.address,
+      abi: params.abi,
+      functionName: params.functionName,
+      args: params.args,
+    } as Parameters<typeof publicClient.estimateContractGas>[0]);
+    const buffered = (est * 125n) / 100n;
+    return buffered > MAX_SAFE_TX_GAS ? MAX_SAFE_TX_GAS : buffered;
+  } catch {
+    return fallbackGas;
+  }
+}
 
 const STRICT_DECIMAL_RE = /^\d+(\.\d{1,18})?$/;
 
@@ -130,6 +315,7 @@ export const LAUNCH_HUB_ABI = [
     outputs: [],
     stateMutability: 'nonpayable',
   },
+  ...ALL_CUSTOM_ERRORS_ABI,
 ] as const;
 
 export const CUSTOM_DATA_ABI = [
@@ -228,12 +414,23 @@ export async function claimVbnbFaucetOnChain(): Promise<{ hash: Hex; balanceAfte
     throw new Error('BSC Testnet contracts not deployed yet.');
   }
   const { account, walletClient, publicClient } = await ensureBscTestnetWallet();
+  const gas = await estimateBoundedGas(
+    publicClient,
+    {
+      account,
+      address: DEPLOYED.contracts.quoteTokenVBNB as Address,
+      abi: VBNB_ABI,
+      functionName: 'claimFaucet',
+    },
+    180_000n
+  );
   const hash = await walletClient.writeContract({
     account,
     chain: bscTestnet,
     address: DEPLOYED.contracts.quoteTokenVBNB as Address,
     abi: VBNB_ABI,
     functionName: 'claimFaucet',
+    gas,
   });
   const receipt = await publicClient.waitForTransactionReceipt({
     hash,
@@ -277,6 +474,18 @@ export async function executePrivateBuyOnChain(params: {
     );
   }
 
+  const currentVbnbBal = await publicClient.readContract({
+    address: DEPLOYED.contracts.quoteTokenVBNB as Address,
+    abi: VBNB_ABI,
+    functionName: 'balanceOf',
+    args: [account],
+  });
+  if (currentVbnbBal < quoteWei) {
+    throw new Error(
+      `Insufficient vBNB balance (${Number(formatEther(currentVbnbBal)).toFixed(2)} vBNB available, need ~${Number(formatEther(quoteWei)).toFixed(2)} vBNB). Click "Claim +100 vBNB" first!`
+    );
+  }
+
   const currentAllowance = await publicClient.readContract({
     address: DEPLOYED.contracts.quoteTokenVBNB as Address,
     abi: VBNB_ABI,
@@ -286,6 +495,17 @@ export async function executePrivateBuyOnChain(params: {
 
   let approveHash: Hex | null = null;
   if (currentAllowance < maxPay) {
+    const approveGas = await estimateBoundedGas(
+      publicClient,
+      {
+        account,
+        address: DEPLOYED.contracts.quoteTokenVBNB as Address,
+        abi: VBNB_ABI,
+        functionName: 'approve',
+        args: [DEPLOYED.contracts.launchHub as Address, maxPay],
+      },
+      120_000n
+    );
     approveHash = await walletClient.writeContract({
       account,
       chain: bscTestnet,
@@ -293,6 +513,7 @@ export async function executePrivateBuyOnChain(params: {
       abi: VBNB_ABI,
       functionName: 'approve',
       args: [DEPLOYED.contracts.launchHub as Address, maxPay],
+      gas: approveGas,
     });
     const appReceipt = await publicClient.waitForTransactionReceipt({
       hash: approveHash,
@@ -304,14 +525,34 @@ export async function executePrivateBuyOnChain(params: {
     }
   }
 
-  const buyHash = await walletClient.writeContract({
-    account,
-    chain: bscTestnet,
-    address: DEPLOYED.contracts.launchHub as Address,
-    abi: LAUNCH_HUB_ABI,
-    functionName: 'buy',
-    args: [params.tokenAddress, tokenAmount, maxPay, 0n, params.encodedProof],
-  });
+  // Pre-flight simulate + bound gas so Sybil quota / proof reverts show human-readable errors
+  // BEFORE MetaMask opens (and never hit BSC's 16.77M EIP-7825 gas limit cap!)
+  const buyGas = await estimateBoundedGas(
+    publicClient,
+    {
+      account,
+      address: DEPLOYED.contracts.launchHub as Address,
+      abi: LAUNCH_HUB_ABI,
+      functionName: 'buy',
+      args: [params.tokenAddress, tokenAmount, maxPay, 0n, params.encodedProof],
+    },
+    900_000n
+  );
+
+  let buyHash: Hex;
+  try {
+    buyHash = await walletClient.writeContract({
+      account,
+      chain: bscTestnet,
+      address: DEPLOYED.contracts.launchHub as Address,
+      abi: LAUNCH_HUB_ABI,
+      functionName: 'buy',
+      args: [params.tokenAddress, tokenAmount, maxPay, 0n, params.encodedProof],
+      gas: buyGas,
+    });
+  } catch (err) {
+    throw formatFriendlyError(err);
+  }
   const buyReceipt = await publicClient.waitForTransactionReceipt({
     hash: buyHash,
     timeout: 60_000,
@@ -352,6 +593,17 @@ export async function executePublicSellOnChain(params: {
 
   let approveHash: Hex | null = null;
   if (currentAllowance < amountWei) {
+    const approveGas = await estimateBoundedGas(
+      publicClient,
+      {
+        account,
+        address: params.tokenAddress,
+        abi: VBNB_ABI,
+        functionName: 'approve',
+        args: [DEPLOYED.contracts.launchHub as Address, amountWei],
+      },
+      120_000n
+    );
     approveHash = await walletClient.writeContract({
       account,
       chain: bscTestnet,
@@ -359,6 +611,7 @@ export async function executePublicSellOnChain(params: {
       abi: VBNB_ABI,
       functionName: 'approve',
       args: [DEPLOYED.contracts.launchHub as Address, amountWei],
+      gas: approveGas,
     });
     const appReceipt = await publicClient.waitForTransactionReceipt({
       hash: approveHash,
@@ -370,14 +623,32 @@ export async function executePublicSellOnChain(params: {
     }
   }
 
-  const sellHash = await walletClient.writeContract({
-    account,
-    chain: bscTestnet,
-    address: DEPLOYED.contracts.launchHub as Address,
-    abi: LAUNCH_HUB_ABI,
-    functionName: 'sell',
-    args: [params.tokenAddress, amountWei, minReceiveAmount, 0n, '0x'],
-  });
+  const sellGas = await estimateBoundedGas(
+    publicClient,
+    {
+      account,
+      address: DEPLOYED.contracts.launchHub as Address,
+      abi: LAUNCH_HUB_ABI,
+      functionName: 'sell',
+      args: [params.tokenAddress, amountWei, minReceiveAmount, 0n, '0x'],
+    },
+    600_000n
+  );
+
+  let sellHash: Hex;
+  try {
+    sellHash = await walletClient.writeContract({
+      account,
+      chain: bscTestnet,
+      address: DEPLOYED.contracts.launchHub as Address,
+      abi: LAUNCH_HUB_ABI,
+      functionName: 'sell',
+      args: [params.tokenAddress, amountWei, minReceiveAmount, 0n, '0x'],
+      gas: sellGas,
+    });
+  } catch (err) {
+    throw formatFriendlyError(err);
+  }
   const sellReceipt = await publicClient.waitForTransactionReceipt({
     hash: sellHash,
     timeout: 60_000,
@@ -413,26 +684,44 @@ export async function createPrivateLaunchOnChain(params: {
   const windowSec = BigInt(Math.round(params.windowMinutes) * 60);
 
   const { account, walletClient, publicClient } = await ensureBscTestnetWallet();
-  const txHash = await walletClient.writeContract({
-    account,
-    chain: bscTestnet,
-    address: DEPLOYED.contracts.launchHub as Address,
-    abi: LAUNCH_HUB_ABI,
-    functionName: 'createPrivateLaunch',
-    args: [
-      params.name,
-      params.symbol,
-      saleWei,
-      windowSec,
-      BigInt(params.merkleRoot),
-      BigInt(params.launchScope),
-      [100n, 1000n, 10000n],
-      [cap0, cap1, cap2],
-      params.tierFeesBps,
-      100,
-      true,
-    ],
-  });
+  const launchArgs = [
+    params.name,
+    params.symbol,
+    saleWei,
+    windowSec,
+    BigInt(params.merkleRoot),
+    BigInt(params.launchScope),
+    [100n, 1000n, 10000n],
+    [cap0, cap1, cap2],
+    params.tierFeesBps,
+    100,
+    true,
+  ] as const;
+  const createGas = await estimateBoundedGas(
+    publicClient,
+    {
+      account,
+      address: DEPLOYED.contracts.launchHub as Address,
+      abi: LAUNCH_HUB_ABI,
+      functionName: 'createPrivateLaunch',
+      args: launchArgs,
+    },
+    3_500_000n
+  );
+  let txHash: Hex;
+  try {
+    txHash = await walletClient.writeContract({
+      account,
+      chain: bscTestnet,
+      address: DEPLOYED.contracts.launchHub as Address,
+      abi: LAUNCH_HUB_ABI,
+      functionName: 'createPrivateLaunch',
+      args: launchArgs,
+      gas: createGas,
+    });
+  } catch (err) {
+    throw formatFriendlyError(err);
+  }
   const receipt = await publicClient.waitForTransactionReceipt({
     hash: txHash,
     timeout: 60_000,
@@ -480,24 +769,42 @@ export async function claimAnonymousClubPassOnChain(params: {
       `Connected wallet (${account.slice(0, 8)}...) does not match proof Fresh Wallet (${params.boundRecipient.slice(0, 8)}...). Click "Use Connected Wallet" and regenerate the card.`
     );
   }
-  const txHash = await walletClient.writeContract({
-    account,
-    chain: bscTestnet,
-    address: DEPLOYED.contracts.flagshipCustomData as Address,
-    abi: CUSTOM_DATA_ABI,
-    functionName: 'claimAnonymousClubPass',
-    args: [
-      [BigInt(params.pA[0]), BigInt(params.pA[1])],
-      [
-        [BigInt(params.pB[0][0]), BigInt(params.pB[0][1])],
-        [BigInt(params.pB[1][0]), BigInt(params.pB[1][1])],
-      ],
-      [BigInt(params.pC[0]), BigInt(params.pC[1])],
-      BigInt(params.nullifierHash),
-      BigInt(params.minThreshold),
-      BigInt(params.clubEpoch),
+  const clubArgs = [
+    [BigInt(params.pA[0]), BigInt(params.pA[1])],
+    [
+      [BigInt(params.pB[0][0]), BigInt(params.pB[0][1])],
+      [BigInt(params.pB[1][0]), BigInt(params.pB[1][1])],
     ],
-  });
+    [BigInt(params.pC[0]), BigInt(params.pC[1])],
+    BigInt(params.nullifierHash),
+    BigInt(params.minThreshold),
+    BigInt(params.clubEpoch),
+  ] as const;
+  const clubGas = await estimateBoundedGas(
+    publicClient,
+    {
+      account,
+      address: DEPLOYED.contracts.flagshipCustomData as Address,
+      abi: CUSTOM_DATA_ABI,
+      functionName: 'claimAnonymousClubPass',
+      args: clubArgs,
+    },
+    700_000n
+  );
+  let txHash: Hex;
+  try {
+    txHash = await walletClient.writeContract({
+      account,
+      chain: bscTestnet,
+      address: DEPLOYED.contracts.flagshipCustomData as Address,
+      abi: CUSTOM_DATA_ABI,
+      functionName: 'claimAnonymousClubPass',
+      args: clubArgs,
+      gas: clubGas,
+    });
+  } catch (err) {
+    throw formatFriendlyError(err);
+  }
   const receipt = await publicClient.waitForTransactionReceipt({
     hash: txHash,
     timeout: 60_000,
