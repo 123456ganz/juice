@@ -24,7 +24,10 @@ import {
   buildMarkdownRoutingReport,
   ensureMixTunnel,
   executePrivateNymRpc,
+  getActiveIprLabel,
   installLeakGuard,
+  isTunnelFailedError,
+  rotateFreshExitNodeAndReload,
   runBscThreeFlowBenchmark,
   runIpEchoComparison,
   runMultiVectorLeakSuite,
@@ -56,6 +59,7 @@ export function NymRoutingPanel({
 }: NymRoutingPanelProps) {
   const [tunnelError, setTunnelError] = useState<string | null>(null);
   const [autoStage, setAutoStage] = useState<string | null>(null);
+  const [bootstrapSec, setBootstrapSec] = useState<number>(0);
   const [runningFullAudit, setRunningFullAudit] = useState(false);
 
   const [ipEcho, setIpEcho] = useState<IpEchoResult | null>(null);
@@ -88,6 +92,19 @@ export function NymRoutingPanel({
     return subscribeLeakEvents(setLeakEvents);
   }, []);
 
+  // Live elapsed timer during Sphinx WASM bootstrap so users see real handshake progress
+  useEffect(() => {
+    if (tunnelStatus !== 'connecting') {
+      setBootstrapSec(0);
+      return;
+    }
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      setBootstrapSec(Math.floor((Date.now() - t0) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [tunnelStatus]);
+
   const runFullAutoAudit = useCallback(async () => {
     if (runningFullAudit) return;
     setRunningFullAudit(true);
@@ -100,7 +117,7 @@ export function NymRoutingPanel({
       setLeakSuite(suite);
 
       // Step 2: Auto-connect Nym 3-Hop Sphinx WASM tunnel
-      setAutoStage('2/4 Auto-connecting Nym 3-Hop Sphinx Tunnel (smolmix-wasm)...');
+      setAutoStage(`2/4 Auto-connecting Nym 3-Hop Sphinx Tunnel (${getActiveIprLabel()})...`);
       onTunnelStateChange('connecting', null);
       const ms = await ensureMixTunnel();
       onTunnelStateChange('connected', ms);
@@ -111,6 +128,12 @@ export function NymRoutingPanel({
       try {
         const echoRes = await runIpEchoComparison();
         setIpEcho(echoRes);
+        if (echoRes.error && isTunnelFailedError(echoRes.error)) {
+          onTunnelStateChange('error', null);
+          setTunnelError(echoRes.error);
+          setAutoStage(null);
+          return;
+        }
       } finally {
         setRunningEcho(false);
       }
@@ -121,6 +144,11 @@ export function NymRoutingPanel({
       try {
         const rows = await runBscThreeFlowBenchmark();
         setFlows(rows);
+        const silentErr = rows.find((r) => r.error && isTunnelFailedError(r.error))?.error;
+        if (silentErr) {
+          onTunnelStateChange('error', null);
+          setTunnelError(silentErr);
+        }
       } finally {
         setRunningFlows(false);
       }
@@ -156,7 +184,15 @@ export function NymRoutingPanel({
       }
       const res = await runIpEchoComparison();
       setIpEcho(res);
+      if (res.error && isTunnelFailedError(res.error)) {
+        onTunnelStateChange('error', null);
+        setTunnelError(res.error);
+      }
     } catch (err) {
+      if (isTunnelFailedError(err)) {
+        onTunnelStateChange('error', null);
+        setTunnelError(err instanceof Error ? err.message : 'Nym exit node went silent.');
+      }
       setIpEcho({
         serviceUrl: 'https://api.ipify.org',
         directIp: null,
@@ -187,7 +223,13 @@ export function NymRoutingPanel({
       }
       const rows = await runBscThreeFlowBenchmark();
       setFlows(rows);
+      const silentErr = rows.find((r) => r.error && isTunnelFailedError(r.error))?.error;
+      if (silentErr) {
+        onTunnelStateChange('error', null);
+        setTunnelError(silentErr);
+      }
     } catch (err) {
+      if (isTunnelFailedError(err)) onTunnelStateChange('error', null);
       setTunnelError(err instanceof Error ? err.message : 'Benchmark failed.');
     } finally {
       setRunningFlows(false);
@@ -205,7 +247,12 @@ export function NymRoutingPanel({
       }
       const res = await executePrivateNymRpc(action, inspectAddr);
       setRpcHistory((prev) => [res, ...prev].slice(0, 6));
+      if (!res.ok && res.error && isTunnelFailedError(res.error)) {
+        onTunnelStateChange('error', null);
+        setTunnelError(res.error);
+      }
     } catch (err) {
+      if (isTunnelFailedError(err)) onTunnelStateChange('error', null);
       setTunnelError(err instanceof Error ? err.message : 'Private Nym RPC failed.');
     } finally {
       setRpcLoading(null);
@@ -299,6 +346,15 @@ export function NymRoutingPanel({
 
             <button
               type="button"
+              onClick={rotateFreshExitNodeAndReload}
+              title="Switch to the next verified Nym Mainnet exit IPR with a fresh WASM worker"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C400]/35 bg-[#F0B90B]/10 px-4 py-2.5 text-sm font-medium text-[#FFE14D] transition hover:border-[#F5C400]/70 hover:bg-[#F0B90B]/20"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Switch Exit IPR
+            </button>
+
+            <button
+              type="button"
               onClick={handleCopyReport}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-zinc-200 hover:border-[#F5C400]/50 hover:bg-white/10"
             >
@@ -323,9 +379,21 @@ export function NymRoutingPanel({
         {/* Live Auto-Audit Progress Strip + 4-Part Readiness Scorecard */}
         <div className="mx-auto w-full max-w-[1440px] px-6 pb-8 lg:px-14">
           {autoStage && (
-            <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-[#F5C400]/35 bg-[#F0B90B]/10 px-4 py-2.5 font-mono-num text-xs text-[#FFE14D]">
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-              <span>{autoStage}</span>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#F5C400]/35 bg-[#F0B90B]/10 px-4 py-2.5 font-mono-num text-xs text-[#FFE14D]">
+              <div className="flex items-center gap-2.5">
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                <span>
+                  {autoStage}
+                  {tunnelStatus === 'connecting' && bootstrapSec > 0
+                    ? ` (${bootstrapSec}s elapsed · Sphinx handshake)`
+                    : ''}
+                </span>
+              </div>
+              {tunnelStatus === 'connecting' && (
+                <span className="text-[11px] text-[#F5C400]/80">
+                  Typical cold bring-up: 15–35s
+                </span>
+              )}
             </div>
           )}
 
@@ -399,13 +467,22 @@ export function NymRoutingPanel({
         <div className="mx-auto max-w-[1440px] px-6 pt-6 lg:px-14">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 font-mono-num text-xs text-rose-200">
             <span>{tunnelError}</span>
-            <button
-              type="button"
-              onClick={() => void runFullAutoAudit()}
-              className="rounded-full border border-rose-300/40 bg-rose-500/20 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-500/35"
-            >
-              Retry Auto-Connect
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={rotateFreshExitNodeAndReload}
+                className="rounded-full bg-gradient-to-r from-[#FFE14D] to-[#F0B90B] px-3.5 py-1.5 text-xs font-bold text-[#050506] hover:brightness-105"
+              >
+                Rotate Fresh Exit Node
+              </button>
+              <button
+                type="button"
+                onClick={() => void runFullAutoAudit()}
+                className="rounded-full border border-rose-300/40 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500/35"
+              >
+                Retry Audit
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -513,22 +590,23 @@ export function NymRoutingPanel({
                 </g>
               )}
 
-              {/* Lower Blocked Direct Clearnet Route */}
+              {/* Lower Blocked Direct Clearnet Route (stops cleanly at the shield wall x=444) */}
               <line
                 x1="92"
                 y1="128"
-                x2="560"
+                x2="444"
                 y2="128"
-                stroke="rgba(244,63,94,0.45)"
+                stroke="rgba(244,63,94,0.55)"
                 strokeWidth="2.5"
                 strokeDasharray="6 6"
               />
               <circle cy="128" r="4.5" fill="#FB7185">
-                <animate attributeName="cx" values="120;442" dur="2.1s" repeatCount="indefinite" />
+                <animate attributeName="cx" values="110;436" dur="2.1s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="1;1;0" dur="2.1s" repeatCount="indefinite" />
               </circle>
 
-              {/* LeakGuard Shield Pill */}
+              {/* Solid Opaque Backing + LeakGuard Shield Pill */}
+              <rect x="444" y="107" width="264" height="42" rx="21" fill="#0B0B0D" />
               <rect
                 x="444"
                 y="107"

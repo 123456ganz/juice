@@ -40,6 +40,19 @@ export default function HomePage() {
 
   useEffect(() => {
     installLeakGuard();
+    // Restore requested tab (e.g., after rotating a fresh Nym exit node worker)
+    try {
+      const requestedTab = sessionStorage.getItem('juice_open_tab') as NavPage | null;
+      if (
+        requestedTab &&
+        (['overview', 'launch', 'club', 'nym', 'audit'] as NavPage[]).includes(requestedTab)
+      ) {
+        setActivePage(requestedTab);
+        sessionStorage.removeItem('juice_open_tab');
+      }
+    } catch {
+      // ignore storage errors
+    }
     loadSnapshot()
       .then(setSnapshot)
       .catch((err) =>

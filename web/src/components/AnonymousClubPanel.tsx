@@ -61,6 +61,7 @@ export function AnonymousClubPanel({
   const [pastedJson, setPastedJson] = useState<string>('');
   const [verifyResult, setVerifyResult] = useState<{
     valid: boolean;
+    tamperDefensePassed?: boolean;
     verifyMs: number;
     detail: string;
   } | null>(null);
@@ -201,12 +202,16 @@ export function AnonymousClubPanel({
 
     const res = await verifyExternalProof(parsed.proof, signals, snapshot?.merkleRoot);
     const provenFloor = Number(signals[2] || 0).toLocaleString();
+    const tamperDefensePassed = tamper && !res.valid;
     setVerifyResult({
       valid: res.valid,
+      tamperDefensePassed,
       verifyMs: res.verifyMs,
       detail: res.valid
         ? `GROTH16 VALID (Verified in ${res.verifyMs}ms · Canonical Root Matched · Proven Floor >= ${provenFloor} pts) — Eligible with 0% wallet link!`
-        : `GROTH16 REJECTED (${tamper ? 'Tampered threshold (+1) caught!' : res.reason || 'Invalid proof or untrusted root'})`,
+        : tamperDefensePassed
+          ? `ANTI-FORGERY DEFENSE PASSED (${res.verifyMs}ms) — Groth16 cryptographically rejected the tampered +1 threshold! Forged proofs cannot bypass verification.`
+          : `GROTH16 REJECTED (${res.reason || 'Invalid proof or untrusted root'})`,
     });
   }
 
@@ -517,11 +522,15 @@ export function AnonymousClubPanel({
               className={`flex items-start gap-2.5 rounded-xl border p-4 font-mono-num text-xs leading-relaxed ${
                 verifyResult.valid
                   ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-200'
-                  : 'border-rose-400/35 bg-rose-400/10 text-rose-200'
+                  : verifyResult.tamperDefensePassed
+                    ? 'border-[#F5C400]/45 bg-[#F0B90B]/12 text-[#FFE14D]'
+                    : 'border-rose-400/35 bg-rose-400/10 text-rose-200'
               }`}
             >
               {verifyResult.valid ? (
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              ) : verifyResult.tamperDefensePassed ? (
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#F5C400]" />
               ) : (
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               )}
