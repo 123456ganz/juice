@@ -5,17 +5,36 @@ export interface CoinMetaOverride {
   description?: string;
 }
 
+const SAFE_HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+const SAFE_ADDR_KEY = /^0x[0-9a-f]{40}$/;
+const ALLOWED_UPLOAD_MIME = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB cap prevents browser OOM DoS
+const SAFE_DATA_IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+function xmlEscape(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function makeSvgLogo(bg1: string, bg2: string, accent: string, glyph: string): string {
+  const c1 = SAFE_HEX_COLOR.test(bg1) ? bg1 : '#1E1038';
+  const c2 = SAFE_HEX_COLOR.test(bg2) ? bg2 : '#090714';
+  const ac = SAFE_HEX_COLOR.test(accent) ? accent : '#A78BFA';
+  const safeGlyph = xmlEscape((glyph || 'V4').replace(/[^A-Za-z0-9$Ø]/g, '').slice(0, 2) || 'V4');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
     <defs>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="${bg1}"/>
-        <stop offset="100%" stop-color="${bg2}"/>
+        <stop offset="0%" stop-color="${c1}"/>
+        <stop offset="100%" stop-color="${c2}"/>
       </linearGradient>
     </defs>
     <rect width="120" height="120" rx="28" fill="url(#g)"/>
-    <circle cx="60" cy="60" r="44" fill="none" stroke="${accent}" stroke-width="2.5" opacity="0.45"/>
-    <text x="60" y="72" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="38" fill="${accent}">${glyph}</text>
+    <circle cx="60" cy="60" r="44" fill="none" stroke="${ac}" stroke-width="2.5" opacity="0.45"/>
+    <text x="60" y="72" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="38" fill="${ac}">${safeGlyph}</text>
   </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
@@ -29,8 +48,15 @@ export const LOGO_PRESETS: { id: string; label: string; dataUrl: string }[] = [
   { id: 'obsidian-x', label: 'Obsidian X', dataUrl: makeSvgLogo('#18181B', '#050507', '#FAFAFA', 'Ø') },
 ];
 
+const PRESET_SET = new Set(LOGO_PRESETS.map((p) => p.dataUrl));
+
+function isSafeLogoUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  return PRESET_SET.has(url) || SAFE_DATA_IMG.test(url);
+}
+
 export function defaultLogoForSymbol(symbol: string): string {
-  const s = (symbol || 'V4').slice(0, 2).toUpperCase();
+  const s = (symbol || 'V4').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'V4';
   return makeSvgLogo('#1E1038', '#090714', '#A78BFA', s);
 }
 
@@ -40,30 +66,60 @@ export function loadCoinMetaMap(): Record<string, CoinMetaOverride> {
   if (typeof window === 'undefined') return {};
   try {
     const raw = window.localStorage.getItem(META_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, CoinMetaOverride>) : {};
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean: Record<string, CoinMetaOverride> = Object.create(null);
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      const key = k.toLowerCase();
+      if (!SAFE_ADDR_KEY.test(key) || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+      const rec = v as Record<string, unknown>;
+      clean[key] = {
+        logoDataUrl: isSafeLogoUrl(rec.logoDataUrl) ? rec.logoDataUrl : undefined,
+        description:
+          typeof rec.description === 'string' ? rec.description.slice(0, 500) : undefined,
+      };
+    }
+    return clean;
   } catch {
     return {};
   }
 }
 
-export function saveCoinMeta(tokenAddress: string, meta: CoinMetaOverride) {
-  if (typeof window === 'undefined') return;
+export function saveCoinMeta(tokenAddress: string, meta: CoinMetaOverride): boolean {
+  if (typeof window === 'undefined') return false;
+  const key = tokenAddress.toLowerCase();
+  if (!SAFE_ADDR_KEY.test(key)) return false;
   try {
     const existing = loadCoinMetaMap();
-    existing[tokenAddress.toLowerCase()] = meta;
-    window.localStorage.setItem(META_STORAGE_KEY, JSON.stringify(existing));
+    existing[key] = {
+      logoDataUrl: isSafeLogoUrl(meta.logoDataUrl) ? meta.logoDataUrl : undefined,
+      description: meta.description ? meta.description.slice(0, 500) : undefined,
+    };
+    // Cap stored entries to avoid QuotaExceededError
+    const entries = Object.entries(existing).slice(-40);
+    window.localStorage.setItem(META_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)));
+    return true;
   } catch {
-    // ignore quota error
+    return false;
   }
 }
 
 export function compressImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
+    if (!ALLOWED_UPLOAD_MIME.has(file.type)) {
+      reject(new Error('Only PNG, JPEG, WEBP, or GIF images are allowed (SVG blocked for security).'));
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      reject(new Error('Image exceeds 2 MB limit. Please upload a smaller logo.'));
+      return;
+    }
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Failed to read image file.'));
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onerror = () => reject(new Error('Invalid raster image file.'));
       img.onload = () => {
         const size = 160;
         const canvas = document.createElement('canvas');
@@ -71,14 +127,14 @@ export function compressImageToDataUrl(file: File): Promise<string> {
         canvas.height = size;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve(String(reader.result));
+          reject(new Error('Canvas 2D context unavailable to sanitize image.'));
           return;
         }
         const minDim = Math.min(img.width, img.height);
         const sx = (img.width - minDim) / 2;
         const sy = (img.height - minDim) / 2;
         ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/png', 0.9));
+        resolve(canvas.toDataURL('image/webp', 0.85));
       };
       img.src = String(reader.result);
     };

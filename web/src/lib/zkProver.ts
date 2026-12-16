@@ -1,4 +1,8 @@
-import { encodeAbiParameters, getAddress, type Hex, isAddress } from 'viem';
+import { encodeAbiParameters, getAddress, type Hex, isAddress, zeroAddress } from 'viem';
+
+const BN254_SCALAR_FIELD =
+  21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+const MAX_UINT64 = (1n << 64n) - 1n;
 
 export interface SnapshotTier {
   tier: number;
@@ -81,14 +85,39 @@ export async function generateEligibilityProof(params: {
   launchScope: string;
   recipientAddress: string;
 }): Promise<GeneratedZKProof> {
-  if (!isAddress(params.recipientAddress, { strict: false })) {
+  const trimmedAddr = params.recipientAddress.trim();
+  if (!isAddress(trimmedAddr, { strict: false })) {
     throw new Error('Recipient must be a valid 20-byte EVM address.');
   }
-  const normalizedRecipient = getAddress(params.recipientAddress.toLowerCase());
+  const normalizedRecipient = getAddress(trimmedAddr.toLowerCase());
+  if (normalizedRecipient === zeroAddress) {
+    throw new Error('Recipient cannot be the zero address.');
+  }
+  if (
+    !Number.isInteger(params.minThreshold) ||
+    params.minThreshold < 0 ||
+    BigInt(params.minThreshold) > MAX_UINT64
+  ) {
+    throw new Error('minThreshold must be a valid uint64 integer.');
+  }
+  if (
+    !Number.isInteger(params.holder.holdingBalance) ||
+    BigInt(params.holder.holdingBalance) > MAX_UINT64
+  ) {
+    throw new Error('holdingBalance exceeds uint64 circuit range.');
+  }
   if (params.holder.holdingBalance < params.minThreshold) {
     throw new Error(
       `Holder balance (${params.holder.holdingBalance.toLocaleString()}) is below tier threshold (${params.minThreshold.toLocaleString()}). Circuit constraint GreaterEqThan(64) cannot be satisfied.`
     );
+  }
+  const rootBi = BigInt(params.merkleRoot);
+  const scopeBi = BigInt(params.launchScope);
+  if (rootBi <= 0n || rootBi >= BN254_SCALAR_FIELD) {
+    throw new Error('merkleRoot is outside the BN254 scalar field.');
+  }
+  if (scopeBi < 0n || scopeBi >= BN254_SCALAR_FIELD) {
+    throw new Error('launchScope is outside the BN254 scalar field.');
   }
 
   const snarkjs = await import('snarkjs');
@@ -114,6 +143,9 @@ export async function generateEligibilityProof(params: {
   const proveTimeMs = Math.round(performance.now() - t0);
 
   const verifiedLocally = await snarkjs.groth16.verify(vKey, publicSignals, proof);
+  if (!verifiedLocally) {
+    throw new Error('Generated Groth16 proof failed local verification key check.');
+  }
 
   const calldataStr: string = await snarkjs.groth16.exportSolidityCallData(proof, publicSignals);
   const parsed = JSON.parse('[' + calldataStr + ']') as [
@@ -166,15 +198,48 @@ export async function generateEligibilityProof(params: {
 
 export async function verifyExternalProof(
   proof: Record<string, unknown>,
-  publicSignals: string[]
-): Promise<{ valid: boolean; verifyMs: number }> {
+  publicSignals: string[],
+  expectedMerkleRoot?: string
+): Promise<{ valid: boolean; verifyMs: number; reason?: string }> {
   const snarkjs = await import('snarkjs');
   const vKey = await loadVerificationKey();
   const t0 = performance.now();
   try {
+    if (!Array.isArray(publicSignals) || publicSignals.length !== 5) {
+      return {
+        valid: false,
+        verifyMs: Math.max(1, Math.round(performance.now() - t0)),
+        reason: 'Invalid publicSignals length (expected 5 circuit signals).',
+      };
+    }
+    for (const s of publicSignals) {
+      const bi = BigInt(s);
+      if (bi < 0n || bi >= BN254_SCALAR_FIELD) {
+        return {
+          valid: false,
+          verifyMs: Math.max(1, Math.round(performance.now() - t0)),
+          reason: 'Public signal outside BN254 scalar field.',
+        };
+      }
+    }
+    if (expectedMerkleRoot && BigInt(publicSignals[1]) !== BigInt(expectedMerkleRoot)) {
+      return {
+        valid: false,
+        verifyMs: Math.max(1, Math.round(performance.now() - t0)),
+        reason: 'UNTRUSTED MERKLE ROOT — proof was generated against a different snapshot tree!',
+      };
+    }
     const valid = await snarkjs.groth16.verify(vKey, publicSignals, proof);
-    return { valid, verifyMs: Math.max(1, Math.round(performance.now() - t0)) };
+    return {
+      valid,
+      verifyMs: Math.max(1, Math.round(performance.now() - t0)),
+      reason: valid ? undefined : 'Groth16 BN254 pairing check failed.',
+    };
   } catch {
-    return { valid: false, verifyMs: Math.max(1, Math.round(performance.now() - t0)) };
+    return {
+      valid: false,
+      verifyMs: Math.max(1, Math.round(performance.now() - t0)),
+      reason: 'Malformed proof or non-numeric publicSignals.',
+    };
   }
 }

@@ -64,9 +64,12 @@ function aggregateRealOhlc(
 } {
   const bucketSec = TF_SECONDS[timeframe];
 
-  if (trades.length === 0) {
-    const nowBucket = Math.floor(Date.now() / 1000 / bucketSec) * bucketSec;
-    const t = nowBucket as UTCTimestamp;
+  const safeTrades = trades.filter(
+    (tr) => Number.isFinite(tr.timestamp) && tr.timestamp > 0 && Number.isFinite(tr.price) && tr.price > 0
+  );
+
+  if (safeTrades.length === 0) {
+    const t = 1797373100 as UTCTimestamp;
     return {
       candles: [{ time: t, open: fallbackPrice, high: fallbackPrice, low: fallbackPrice, close: fallbackPrice }],
       volumes: [{ time: t, value: 0, color: 'rgba(139, 92, 246, 0.35)' }],
@@ -74,7 +77,7 @@ function aggregateRealOhlc(
     };
   }
 
-  const sorted = [...trades].sort((a, b) => a.timestamp - b.timestamp);
+  const sorted = [...safeTrades].sort((a, b) => a.timestamp - b.timestamp);
   const buckets = new Map<
     number,
     { open: number; high: number; low: number; close: number; volume: number }
@@ -324,7 +327,8 @@ export function TradingViewOhlcChart({
     };
   }, [chartType, candles, volumes, areas, latestCandle, latestVol, latestPrice]);
 
-  const progressPct = Math.min(100, (raisedVbnb / Math.max(1, targetRaiseVbnb)) * 100);
+  const progressPct =
+    targetRaiseVbnb > 0 ? Math.min(100, (raisedVbnb / targetRaiseVbnb) * 100) : 0;
   const bullish = hud.close >= hud.open;
 
   return (

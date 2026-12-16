@@ -75,13 +75,28 @@ describe('VeilFour OpenFour ZK Privacy Modules', function () {
     verifier = await Verifier.deploy();
 
     const CustomData = await ethers.getContractFactory('ZKPrivacyCustomData');
-    customData = await CustomData.deploy();
+    const customDataImpl = await CustomData.deploy();
 
     const TradeModule = await ethers.getContractFactory('ZKPrivacyTradeModule');
-    tradeModule = await TradeModule.deploy();
+    const tradeModuleImpl = await TradeModule.deploy();
 
     const Harness = await ethers.getContractFactory('MockOpenFourCoreHarness');
     harness = await Harness.deploy();
+
+    // Clone implementations via EIP-1167 (matching OpenFour production architecture)
+    const txC = await harness.cloneModule(await customDataImpl.getAddress());
+    const rcC = await txC.wait();
+    const customCloneAddr = rcC.logs
+      .map((l) => { try { return harness.interface.parseLog(l); } catch { return null; } })
+      .find((e) => e && e.name === 'ModuleCloned').args.clone;
+    customData = await ethers.getContractAt('ZKPrivacyCustomData', customCloneAddr);
+
+    const txT = await harness.cloneModule(await tradeModuleImpl.getAddress());
+    const rcT = await txT.wait();
+    const tradeCloneAddr = rcT.logs
+      .map((l) => { try { return harness.interface.parseLog(l); } catch { return null; } })
+      .find((e) => e && e.name === 'ModuleCloned').args.clone;
+    tradeModule = await ethers.getContractAt('ZKPrivacyTradeModule', tradeCloneAddr);
 
     const now = BigInt(await time.latest());
     privateWindowEnd = now + 3600n;
@@ -359,6 +374,73 @@ describe('VeilFour OpenFour ZK Privacy Modules', function () {
         .claimAnonymousClubPass(pA, pB, pC, nullifierHash, 10000, clubEpoch),
       customData,
       'ClubPassAlreadyClaimed'
+    );
+  });
+
+  it('rejects dirty upper-96-bit recipient payload & curveQuote overflow cleanly without reverting evaluate()', async function () {
+    const now = BigInt(await time.latest());
+    // 352-byte payload with non-zero bits above 160 bits in the 6th word
+    const dirtyProof = ethers.AbiCoder.defaultAbiCoder().encode(
+      ['uint256[2]', 'uint256[2][2]', 'uint256[2]', 'uint256', 'uint256', 'uint256'],
+      [[1n, 2n], [[1n, 2n], [3n, 4n]], [1n, 2n], 777n, 10000n, (1n << 200n) + BigInt(freshBuyerA.address)]
+    );
+    const dirtyRes = await tradeModule.evaluate({
+      token: syntheticToken,
+      trader: freshBuyerA.address,
+      amount: ethers.parseEther('100'),
+      isBuy: true,
+      timestamp: now,
+      blockNumber: 1n,
+      remainingForSale: ethers.parseEther('10000'),
+      totalRaised: 0n,
+      curveQuote: ethers.parseEther('0.1'),
+      proof: dirtyProof,
+    });
+    expect(dirtyRes.allowed).to.equal(false);
+    expect(dirtyRes.revertData.slice(0, 10)).to.equal(
+      tradeModule.interface.getError('MalformedProofPayload').selector
+    );
+
+    // Overflowing curveQuote near uint256.max must return NullifierQuotaExceeded instead of Panic(0x11)
+    const validShapeProof = ethers.AbiCoder.defaultAbiCoder().encode(
+      ['uint256[2]', 'uint256[2][2]', 'uint256[2]', 'uint256', 'uint256', 'address'],
+      [[1n, 2n], [[1n, 2n], [3n, 4n]], [1n, 2n], 888n, 10000n, freshBuyerA.address]
+    );
+    const overflowRes = await tradeModule.evaluate({
+      token: syntheticToken,
+      trader: freshBuyerA.address,
+      amount: ethers.parseEther('100'),
+      isBuy: true,
+      timestamp: now,
+      blockNumber: 1n,
+      remainingForSale: ethers.parseEther('10000'),
+      totalRaised: 0n,
+      curveQuote: (1n << 256n) - 1n,
+      proof: validShapeProof,
+    });
+    expect(overflowRes.allowed).to.equal(false);
+    expect(overflowRes.revertData.slice(0, 10)).to.equal(
+      tradeModule.interface.getError('NullifierQuotaExceeded').selector
+    );
+  });
+
+  it('reverts with InvalidClubProof (not InvalidClubThreshold) on tampered club proof & locks implementations', async function () {
+    await expectCustomRevert(
+      customData
+        .connect(freshBuyerB)
+        .claimAnonymousClubPass([1n, 2n], [[1n, 2n], [3n, 4n]], [1n, 2n], 99999n, 10000, clubEpoch),
+      customData,
+      'InvalidClubProof'
+    );
+
+    // Implementation contracts must reject direct init() calls
+    const CustomData = await ethers.getContractFactory('ZKPrivacyCustomData');
+    const impl = await CustomData.deploy();
+    expect(await impl.initialized()).to.equal(true);
+    await expectCustomRevert(
+      impl.init(syntheticToken, await harness.getAddress(), '0x', '1.0.0'),
+      impl,
+      'AlreadyInitialized'
     );
   });
 });

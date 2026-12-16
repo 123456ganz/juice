@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {OpenFourTypes} from "../openfour/OpenFourTypes.sol";
 import {
     IOpenFourCore,
@@ -38,6 +39,13 @@ contract MockOpenFourCoreHarness is IOpenFourCore {
         uint256 totalFee
     );
 
+    event ModuleCloned(address indexed impl, address indexed clone);
+
+    function cloneModule(address impl) external returns (address cloned) {
+        cloned = Clones.clone(impl);
+        emit ModuleCloned(impl, cloned);
+    }
+
     function registerSyntheticLaunch(
         address token,
         string calldata name,
@@ -46,6 +54,7 @@ contract MockOpenFourCoreHarness is IOpenFourCore {
         address tradeModule,
         address customData
     ) external {
+        require(!_configs[token].exists, "AlreadyRegistered");
         _configs[token] = OpenFourTypes.RuntimeConfig({
             version: 1,
             creator: msg.sender,

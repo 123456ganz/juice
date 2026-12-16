@@ -28,6 +28,10 @@ async function makeZkProof(holder, merkleRoot, minThreshold, launchScope, recipi
 }
 
 async function main() {
+  const network = await hre.ethers.provider.getNetwork();
+  if (network.chainId !== 97n) {
+    throw new Error(`BLOCKED: seed-live-trades.js must only run on BSC Testnet (97); got ${network.chainId}.`);
+  }
   const deployedPath = path.resolve(__dirname, '../../web/src/lib/deployedContracts.json');
   const deployed = JSON.parse(fs.readFileSync(deployedPath, 'utf8'));
   const snapshot = JSON.parse(

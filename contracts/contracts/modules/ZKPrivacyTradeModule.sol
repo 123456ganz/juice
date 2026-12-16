@@ -37,6 +37,7 @@ contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
     error InvalidZKProof();
     error SellLockedDuringPrivateWindow(uint256 unlockTimestamp);
     error CustomDataNotConfigured();
+    error InvalidTokenAddress();
     error AlreadyInitialized();
 
     address public token;
@@ -44,6 +45,11 @@ contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
     string public moduleVersion;
     bytes private _initParams;
     bool public initialized;
+
+    constructor() {
+        // Lock the implementation contract against direct initialization (EIP-1167 clones start with initialized = false)
+        initialized = true;
+    }
 
     function descriptor()
         external
@@ -77,6 +83,7 @@ contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
         string calldata moduleVersion_
     ) external override {
         if (initialized) revert AlreadyInitialized();
+        if (token_ == address(0) || fourCore_ == address(0)) revert InvalidTokenAddress();
         initialized = true;
         token = token_;
         fourCore = fourCore_;
@@ -91,6 +98,10 @@ contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
     function evaluate(
         OpenFourTypes.TradeContext calldata ctx
     ) external view override returns (OpenFourTypes.TradeResult memory) {
+        if (!initialized || fourCore == address(0) || ctx.token != token) {
+            return _reject(abi.encodeWithSelector(CustomDataNotConfigured.selector));
+        }
+
         OpenFourTypes.RuntimeConfig memory cfg = IOpenFourCore(fourCore).tokens(ctx.token);
         if (cfg.customData == address(0)) {
             return _reject(abi.encodeWithSelector(CustomDataNotConfigured.selector));
@@ -124,17 +135,25 @@ contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
             );
         }
 
+        // Decode 6th slot as uint256 first so dirty upper 96 bits NEVER revert inside evaluate()!
         (
             uint256[2] memory pA,
             uint256[2][2] memory pB,
             uint256[2] memory pC,
             uint256 nullifierHash,
             uint256 minThreshold,
-            address boundRecipient
+            uint256 rawRecipient
         ) = abi.decode(
                 ctx.proof,
-                (uint256[2], uint256[2][2], uint256[2], uint256, uint256, address)
+                (uint256[2], uint256[2][2], uint256[2], uint256, uint256, uint256)
             );
+
+        if (rawRecipient > type(uint160).max) {
+            return _reject(
+                abi.encodeWithSelector(MalformedProofPayload.selector, ctx.proof.length)
+            );
+        }
+        address boundRecipient = address(uint160(rawRecipient));
 
         // 1. Cryptographic Recipient Binding (prevents mempool proof theft / front-running)
         if (boundRecipient != ctx.trader) {
@@ -153,9 +172,9 @@ contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
             return _reject(abi.encodeWithSelector(InvalidTierThreshold.selector, minThreshold));
         }
 
-        // 3. Anti-Sybil Per-Identity Quota Check via Nullifier
+        // 3. Anti-Sybil Per-Identity Quota Check via Nullifier (overflow-safe, non-reverting)
         uint256 used = custom.nullifierQuotaUsed(nullifierHash);
-        if (used + ctx.curveQuote > cap) {
+        if (used > cap || ctx.curveQuote > cap - used) {
             return _reject(
                 abi.encodeWithSelector(NullifierQuotaExceeded.selector, nullifierHash, used, cap)
             );

@@ -33,12 +33,19 @@ interface IGroth16EligibilityVerifier {
 contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema {
     bytes8 public constant TAG_ID = bytes8(keccak256("veilfour.customdata.zk_fair_launch"));
     string public constant TAG_NAME = "VeilFourZKFairLaunch";
+    uint16 public constant MAX_FEE_BPS = 1000; // 10% hard cap prevents honeypot launches
+    uint256 public constant SNARK_SCALAR_FIELD =
+        21888242871839275222246405745257275088548364400416034343698204186575808495617;
 
     error AlreadyInitialized();
     error OnlyFourCore();
     error InvalidVerifier();
     error InvalidMerkleRoot();
     error InvalidTierConfig();
+    error InvalidFeeBps(uint16 feeBps);
+    error InvalidLaunchScope();
+    error InvalidTokenAddress();
+    error InvalidProofInAfterHook();
     error NullifierQuotaExceeded(uint256 nullifierHash, uint256 used, uint256 cap);
     error ClubPassAlreadyClaimed(uint256 clubEpoch, uint256 nullifierHash);
     error InvalidClubProof();
@@ -190,6 +197,11 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
         return ModuleEncodeSchema({kind: "customData", version: 1, params: params});
     }
 
+    constructor() {
+        // Lock the implementation contract against direct initialization (EIP-1167 clones start with initialized = false)
+        initialized = true;
+    }
+
     function init(
         address token_,
         address fourCore_,
@@ -197,14 +209,24 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
         string calldata moduleVersion_
     ) external override {
         if (initialized) revert AlreadyInitialized();
+        if (token_ == address(0) || fourCore_ == address(0)) revert InvalidTokenAddress();
         InitConfig memory cfg = abi.decode(params, (InitConfig));
-        if (cfg.verifier == address(0)) revert InvalidVerifier();
-        if (cfg.merkleRoot == 0) revert InvalidMerkleRoot();
+        if (cfg.verifier == address(0) || cfg.verifier.code.length == 0) revert InvalidVerifier();
+        if (cfg.merkleRoot == 0 || cfg.merkleRoot >= SNARK_SCALAR_FIELD) revert InvalidMerkleRoot();
+        if (cfg.launchScope == 0 || cfg.launchScope >= SNARK_SCALAR_FIELD) revert InvalidLaunchScope();
         if (
             cfg.tierThresholds[0] == 0 ||
             cfg.tierThresholds[0] >= cfg.tierThresholds[1] ||
-            cfg.tierThresholds[1] >= cfg.tierThresholds[2]
+            cfg.tierThresholds[1] >= cfg.tierThresholds[2] ||
+            cfg.tierThresholds[2] > type(uint64).max ||
+            cfg.tierCaps[0] == 0 ||
+            cfg.tierCaps[1] == 0 ||
+            cfg.tierCaps[2] == 0
         ) revert InvalidTierConfig();
+        if (cfg.publicFeeBps > MAX_FEE_BPS) revert InvalidFeeBps(cfg.publicFeeBps);
+        for (uint256 i = 0; i < 3; i++) {
+            if (cfg.tierFeesBps[i] > MAX_FEE_BPS) revert InvalidFeeBps(cfg.tierFeesBps[i]);
+        }
 
         initialized = true;
         token = token_;
@@ -245,11 +267,12 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
      *         Consumes per-identity nullifier quota during the Private Window.
      */
     function afterHook(OpenFourTypes.TradeHookContext calldata ctx) external override onlyFourCore {
+        if (ctx.token != token) revert InvalidTokenAddress();
         if (!ctx.isBuy || ctx.timestamp >= privateWindowEnd) {
             return;
         }
         if (ctx.proof.length != 352) {
-            return;
+            revert InvalidProofInAfterHook();
         }
 
         (
@@ -258,18 +281,18 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
             ,
             uint256 nullifierHash,
             uint256 minThreshold,
-            /* address boundRecipient */
+            /* uint256 rawRecipient */
         ) = abi.decode(
                 ctx.proof,
-                (uint256[2], uint256[2][2], uint256[2], uint256, uint256, address)
+                (uint256[2], uint256[2][2], uint256[2], uint256, uint256, uint256)
             );
 
         (uint8 tier, uint256 cap, ) = resolveTier(minThreshold);
         uint256 used = nullifierQuotaUsed[nullifierHash];
-        uint256 nextUsed = used + ctx.curveQuote;
-        if (tier == 0 || nextUsed > cap) {
+        if (tier == 0 || used > cap || ctx.curveQuote > cap - used) {
             revert NullifierQuotaExceeded(nullifierHash, used, cap);
         }
+        uint256 nextUsed = used + ctx.curveQuote;
 
         nullifierQuotaUsed[nullifierHash] = nextUsed;
         privateBuyCount += 1;
@@ -286,6 +309,7 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
     }
 
     function onMigrate(OpenFourTypes.MigrateHookContext calldata ctx) external override onlyFourCore {
+        if (ctx.token != token) revert InvalidTokenAddress();
         emit PrivateLaunchGraduated(ctx.token, ctx.totalRaised, privateBuyCount);
     }
 
@@ -339,8 +363,10 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
             revert ClubPassAlreadyClaimed(clubEpoch, nullifierHash);
         }
 
-        bool valid;
-        (valid, tier) = verifyClubMembership(
+        (uint8 resolvedTier, , ) = resolveTier(minThreshold);
+        if (resolvedTier == 0) revert InvalidClubThreshold(minThreshold);
+
+        (bool valid, ) = verifyClubMembership(
             pA,
             pB,
             pC,
@@ -349,8 +375,8 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
             clubEpoch,
             msg.sender
         );
-        if (tier == 0) revert InvalidClubThreshold(minThreshold);
         if (!valid) revert InvalidClubProof();
+        tier = resolvedTier;
 
         clubPasses[clubEpoch][nullifierHash] = ClubPass({
             holderFreshAddress: msg.sender,

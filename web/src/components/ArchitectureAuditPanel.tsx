@@ -10,7 +10,7 @@ export function ArchitectureAuditPanel() {
       <div className="w-full border-b border-white/[0.08] bg-[#07070D]/60 backdrop-blur-md">
         <div className="mx-auto w-full max-w-[1440px] px-6 py-10 lg:px-14">
           <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-violet-300">
-            Solidity 0.8.24 · viaIR: true · 8/8 Hardhat Security Tests Passing
+            Solidity 0.8.24 · viaIR: true · 10/10 Hardhat Security Tests Passing
           </div>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             Architecture, Threat Model &amp; Transparency
@@ -217,13 +217,15 @@ export function ArchitectureAuditPanel() {
             </li>
             <li>
               <strong className="text-white">Live Components:</strong> Real browser Groth16 WASM
-              prover/verifier, 8/8 Hardhat Solidity tests, real deployed BSC Testnet contracts &amp;
-              Nym Mixnet RPC calls.
+              prover/verifier, 10/10 Hardhat Solidity security tests, real deployed BSC Testnet
+              contracts (`VeilFourLaunchHub` fixed-price `0.001 vBNB` IOpenFourCore harness) &amp;
+              Nym Mixnet port-443 RPC calls.
             </li>
             <li>
               <strong className="text-white">Simulated / Synthetic Labels:</strong> Synthetic
               4-holder 4STOCK snapshot (<code className="font-mono-num text-xs">snapshot.json</code>),
-              hackathon dev Powers-of-Tau setup, and local{' '}
+              hackathon dev Powers-of-Tau setup, self-mintable{' '}
+              <code className="font-mono-num text-xs">vBNB</code> testnet quote token, and local{' '}
               <code className="font-mono-num text-xs">MockOpenFourCoreHarness</code>.
             </li>
           </ul>
@@ -250,8 +252,8 @@ export function ArchitectureAuditPanel() {
             </li>
             <li>
               <strong className="text-white">Misuse Mitigation:</strong> Private access never hides
-              launch economics — total raised, allocation caps, and snapshot / Binance Agent ID rules
-              remain 100% publicly auditable on-chain.
+              launch economics — total raised, allocation caps, merkleRoot, and every trade/holder
+              balance remain 100% publicly auditable on-chain.
             </li>
           </ul>
         </div>

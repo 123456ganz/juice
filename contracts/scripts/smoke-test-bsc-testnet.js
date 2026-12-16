@@ -4,6 +4,10 @@ const fs = require('fs');
 const path = require('path');
 
 async function main() {
+  const network = await hre.ethers.provider.getNetwork();
+  if (network.chainId !== 97n) {
+    throw new Error(`BLOCKED: smoke-test-bsc-testnet.js must only run on BSC Testnet (97); got ${network.chainId}.`);
+  }
   const deployedPath = path.resolve(__dirname, '../../web/src/lib/deployedContracts.json');
   const deployed = JSON.parse(fs.readFileSync(deployedPath, 'utf8'));
   const snapshot = JSON.parse(
@@ -87,13 +91,15 @@ async function main() {
   const clubReceipt = await txClub.wait();
   console.log('  LIVE CLUB PASS TX:', clubReceipt.hash);
 
-  // Persist verified on-chain proof tx hashes into deployedContracts.json
+  // Preserve verified flagshipTrades while updating latest smoke-test tx hashes
   deployed.verifiedTransactions = {
+    ...(deployed.verifiedTransactions || {}),
     zkBuyTxHash: buyReceipt.hash,
     clubPassTxHash: clubReceipt.hash,
   };
   fs.writeFileSync(deployedPath, JSON.stringify(deployed, null, 2));
   console.log('LIVE BSC TESTNET SMOKE TEST 100% VERIFIED!');
+  process.exit(0);
 }
 
 main().catch((err) => {

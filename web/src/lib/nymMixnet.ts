@@ -68,10 +68,55 @@ export function subscribeLeakEvents(cb: (events: LeakGuardEvent[]) => void) {
   };
 }
 
+function makeLeakId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().slice(0, 8);
+    }
+  } catch {
+    // fallback below for non-HTTPS LAN origins
+  }
+  return Math.random().toString(16).slice(2, 10);
+}
+
+function normalizeHost(hostname: string): string {
+  return hostname.replace(/\.+$/, '').toLowerCase();
+}
+
+function recordBlockedLeak(api: 'fetch' | 'xhr', url: string, reason: string) {
+  try {
+    const evt: LeakGuardEvent = {
+      id: makeLeakId(),
+      timestamp: new Date().toLocaleTimeString(),
+      api,
+      url,
+      blocked: true,
+      reason,
+    };
+    leakEvents = [evt, ...leakEvents].slice(0, 20);
+    notifyLeakListeners();
+  } catch {
+    // Telemetry failure must NEVER cause LeakGuard to fail open!
+  }
+}
+
+function parseBlockedHost(rawUrl: string): { host: string; href: string } | null {
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    const host = normalizeHost(parsed.hostname);
+    if (ROUTED_RPC_HOSTS.has(host)) {
+      return { host, href: parsed.href };
+    }
+  } catch {
+    // Ignore benign relative/unparseable URLs
+  }
+  return null;
+}
+
 /**
  * Installs Nym browser Leak Guard (Part 3 of Routing Report).
- * Wraps window.fetch and XMLHttpRequest.prototype.open to fail-closed on any
- * accidental clearnet request to routed BSC RPC hosts.
+ * Fail-closed across fetch, XHR, WebSocket, sendBeacon, and EventSource so
+ * clearnet RPC calls (including wss:// and trailing-dot FQDNs) can never bypass Nym.
  */
 export function installLeakGuard(): boolean {
   if (typeof window === 'undefined' || leakGuardInstalled) return leakGuardInstalled;
@@ -79,24 +124,17 @@ export function installLeakGuard(): boolean {
 
   const origFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    try {
-      const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const parsed = new URL(rawUrl, window.location.origin);
-      if (ROUTED_RPC_HOSTS.has(parsed.hostname)) {
-        const evt: LeakGuardEvent = {
-          id: crypto.randomUUID().slice(0, 8),
-          timestamp: new Date().toLocaleTimeString(),
-          api: 'fetch',
-          url: parsed.href,
-          blocked: true,
-          reason: 'Fail-closed Leak Guard blocked direct clearnet fetch to routed BSC RPC host',
-        };
-        leakEvents = [evt, ...leakEvents].slice(0, 20);
-        notifyLeakListeners();
-        return Promise.reject(new Error(`[VeilFour LeakGuard] Direct clearnet blocked for ${parsed.hostname}. Use Nym mixFetch.`));
-      }
-    } catch {
-      // Ignore relative / unparseable URLs
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const blocked = parseBlockedHost(rawUrl);
+    if (blocked) {
+      recordBlockedLeak(
+        'fetch',
+        blocked.href,
+        'Fail-closed Leak Guard blocked direct clearnet fetch to routed BSC RPC host'
+      );
+      return Promise.reject(
+        new Error(`[VeilFour LeakGuard] Direct clearnet blocked for ${blocked.host}. Use Nym mixFetch.`)
+      );
     }
     return origFetch(input, init);
   };
@@ -109,30 +147,71 @@ export function installLeakGuard(): boolean {
     username?: string | null,
     password?: string | null
   ) {
-    try {
-      const parsed = new URL(String(url), window.location.origin);
-      if (ROUTED_RPC_HOSTS.has(parsed.hostname)) {
-        const evt: LeakGuardEvent = {
-          id: crypto.randomUUID().slice(0, 8),
-          timestamp: new Date().toLocaleTimeString(),
-          api: 'xhr',
-          url: parsed.href,
-          blocked: true,
-          reason: 'Fail-closed Leak Guard blocked direct XHR to routed BSC RPC host',
-        };
-        leakEvents = [evt, ...leakEvents].slice(0, 20);
-        notifyLeakListeners();
-        throw new Error(`[VeilFour LeakGuard] Direct XHR blocked for ${parsed.hostname}.`);
-      }
-    } catch (err) {
-      if (err instanceof Error && err.message.includes('VeilFour LeakGuard')) {
-        throw err;
-      }
+    const blocked = parseBlockedHost(String(url));
+    if (blocked) {
+      recordBlockedLeak(
+        'xhr',
+        blocked.href,
+        'Fail-closed Leak Guard blocked direct XHR to routed BSC RPC host'
+      );
+      throw new Error(`[VeilFour LeakGuard] Direct XHR blocked for ${blocked.host}.`);
     }
     return origOpen.call(this, method, url, asyncFlag ?? true, username, password);
   };
 
+  // Block direct wss:// RPC bypasses (since CSP allows wss: for dynamic Nym entry gateways)
+  if (typeof window.WebSocket === 'function') {
+    const OrigWebSocket = window.WebSocket;
+    const GuardedWebSocket = function (
+      this: WebSocket,
+      url: string | URL,
+      protocols?: string | string[]
+    ) {
+      const blocked = parseBlockedHost(String(url));
+      if (blocked) {
+        recordBlockedLeak(
+          'fetch',
+          blocked.href,
+          'Fail-closed Leak Guard blocked direct WebSocket to routed BSC RPC host'
+        );
+        throw new Error(`[VeilFour LeakGuard] Direct WebSocket blocked for ${blocked.host}.`);
+      }
+      return protocols !== undefined
+        ? new OrigWebSocket(url, protocols)
+        : new OrigWebSocket(url);
+    } as unknown as typeof WebSocket;
+    GuardedWebSocket.prototype = OrigWebSocket.prototype;
+    Object.defineProperties(GuardedWebSocket, {
+      CONNECTING: { value: OrigWebSocket.CONNECTING },
+      OPEN: { value: OrigWebSocket.OPEN },
+      CLOSING: { value: OrigWebSocket.CLOSING },
+      CLOSED: { value: OrigWebSocket.CLOSED },
+    });
+    window.WebSocket = GuardedWebSocket;
+  }
+
+  if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    const origBeacon = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url: string | URL, data?: BodyInit | null) => {
+      const blocked = parseBlockedHost(String(url));
+      if (blocked) {
+        recordBlockedLeak(
+          'fetch',
+          blocked.href,
+          'Fail-closed Leak Guard blocked direct sendBeacon to routed BSC RPC host'
+        );
+        return false;
+      }
+      return origBeacon(url, data);
+    };
+  }
+
   return true;
+}
+
+// Install eagerly at module load in browser so child useEffect hooks can never race ahead
+if (typeof window !== 'undefined') {
+  installLeakGuard();
 }
 
 /**

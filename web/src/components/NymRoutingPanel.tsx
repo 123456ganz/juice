@@ -115,16 +115,20 @@ export function NymRoutingPanel({
     }
   }
 
-  function handleCopyReport() {
+  async function handleCopyReport() {
     const md = buildMarkdownRoutingReport({
       setupMs,
       ipEcho,
       flows,
       antiBypassMsg: antiBypassRes?.message ?? null,
     });
-    navigator.clipboard.writeText(md);
-    setCopiedReport(true);
-    setTimeout(() => setCopiedReport(false), 1800);
+    try {
+      await navigator.clipboard?.writeText(md);
+      setCopiedReport(true);
+      setTimeout(() => setCopiedReport(false), 1800);
+    } catch {
+      // ignore non-HTTPS clipboard block
+    }
   }
 
   function handleDownloadReport() {
@@ -139,8 +143,10 @@ export function NymRoutingPanel({
     const a = document.createElement('a');
     a.href = url;
     a.download = 'veilfour-nym-routing-report.md';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
@@ -164,9 +170,9 @@ export function NymRoutingPanel({
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              disabled={tunnelStatus === 'connecting'}
+              disabled={tunnelStatus === 'connecting' || tunnelStatus === 'connected'}
               onClick={handleConnectTunnel}
-              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#050507] transition hover:bg-zinc-200 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#050507] transition hover:bg-zinc-200 disabled:opacity-70"
             >
               {tunnelStatus === 'connecting' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -174,7 +180,7 @@ export function NymRoutingPanel({
                 <GlobeLock className="h-4 w-4" />
               )}
               {tunnelStatus === 'connected'
-                ? `Mixnet Connected (${setupMs}ms)`
+                ? `Mixnet Connected${setupMs !== null ? ` (${setupMs}ms)` : ''}`
                 : tunnelStatus === 'connecting'
                   ? 'Bootstrapping smolmix-wasm...'
                   : 'Connect Nym Mixnet'}
@@ -478,6 +484,45 @@ export function NymRoutingPanel({
                 </td>
                 <td className="px-6 py-4 text-zinc-400">
                   Mandatory encrypted Sphinx packet ingress tunnel
+                </td>
+              </tr>
+              <tr>
+                <td className="px-6 py-4 font-mono-num text-xs sm:text-sm text-white">
+                  Same-origin /api/bsc-chain &amp; /api/verify-defense
+                </td>
+                <td className="px-6 py-4">
+                  <span className="rounded-full bg-white/[0.08] px-3 py-1 font-mono-num text-xs text-zinc-300">
+                    server-proxy
+                  </span>
+                </td>
+                <td className="px-6 py-4 text-zinc-400">
+                  Server-side public launchpad indexing &amp; eth_call defense probes (keeps browser RPC CSP strict)
+                </td>
+              </tr>
+              <tr>
+                <td className="px-6 py-4 font-mono-num text-xs sm:text-sm text-white">
+                  MetaMask EIP-1193 Extension RPC
+                </td>
+                <td className="px-6 py-4">
+                  <span className="rounded-full bg-amber-500/15 px-3 py-1 font-mono-num text-xs text-amber-200">
+                    wallet-ext*
+                  </span>
+                </td>
+                <td className="px-6 py-4 text-zinc-400">
+                  User-signed BSC Testnet write txs broadcast via wallet extension&apos;s own configured RPC
+                </td>
+              </tr>
+              <tr>
+                <td className="px-6 py-4 font-mono-num text-xs sm:text-sm text-white">
+                  fonts.googleapis.com / fonts.gstatic.com
+                </td>
+                <td className="px-6 py-4">
+                  <span className="rounded-full bg-white/[0.08] px-3 py-1 font-mono-num text-xs text-zinc-300">
+                    static-font
+                  </span>
+                </td>
+                <td className="px-6 py-4 text-zinc-400">
+                  Public Space Grotesk / Inter / JetBrains Mono stylesheets (zero wallet or tx metadata)
                 </td>
               </tr>
               <tr>

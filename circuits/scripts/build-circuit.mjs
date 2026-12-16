@@ -94,7 +94,7 @@ async function generateSyntheticSnapshotAndTestProof(zkeyFinal, vKey) {
   console.log('[5/6] Building Poseidon Merkle snapshot (synthetic demo holders)...');
   const poseidon = await buildPoseidon();
   const F = poseidon.F;
-  const LEVELS = 8;
+  const LEVELS = 5; // Matches VeilFourEligibility(5) in eligibility.circom
 
   const hash2 = (a, b) => F.toObject(poseidon([BigInt(a), BigInt(b)]));
 

@@ -5,6 +5,7 @@ import {
   formatEther,
   parseAbiItem,
   isAddress,
+  zeroAddress,
   type Address,
 } from 'viem';
 import { bscTestnet } from 'viem/chains';
@@ -12,7 +13,8 @@ import deployedData from '@/lib/deployedContracts.json';
 
 export const dynamic = 'force-dynamic';
 
-const RPC_URL = deployedData.rpcUrl443 || 'https://bsc-testnet-rpc.publicnode.com';
+const RPC_URL =
+  process.env.BSC_TESTNET_RPC_URL || deployedData.rpcUrl443 || 'https://bsc-testnet-rpc.publicnode.com';
 
 const HUB_READ_ABI = [
   {
@@ -125,7 +127,7 @@ export async function GET(req: NextRequest) {
 
     const client = createPublicClient({
       chain: bscTestnet,
-      transport: http(RPC_URL, { timeout: 15_000 }),
+      transport: http(RPC_URL, { timeout: 8_000, batch: true }),
     });
 
     const [latestBlock, allLaunches, walletVbnbWei, walletTxCount, walletTbnbWei] = await Promise.all([
@@ -150,9 +152,10 @@ export async function GET(req: NextRequest) {
     const latestBlockObj = await client.getBlock({ blockNumber: latestBlock });
     const latestTs = Number(latestBlockObj.timestamp);
 
-    // Fetch recent TradeExecuted logs on VeilFourLaunchHub (try 18k blocks, fallback 4k for public RPC limits)
+    // Fetch recent TradeExecuted logs on VeilFourLaunchHub (start within safe free-RPC block span)
     let rawTradeLogs: Awaited<ReturnType<typeof client.getLogs>> = [];
-    for (const span of [18000n, 8000n, 3500n]) {
+    let winningFromBlock = latestBlock > 4500n ? latestBlock - 4500n : 0n;
+    for (const span of [4500n, 2000n]) {
       const fb = latestBlock > span ? latestBlock - span : 0n;
       try {
         rawTradeLogs = await client.getLogs({
@@ -161,21 +164,22 @@ export async function GET(req: NextRequest) {
           fromBlock: fb,
           toBlock: latestBlock,
         });
+        winningFromBlock = fb;
         break;
       } catch {
         rawTradeLogs = [];
       }
     }
-    const fromBlock = latestBlock > 8000n ? latestBlock - 8000n : 0n;
+    const fromBlock = winningFromBlock;
 
-    // Fetch exact on-chain timestamps for unique blocks containing real trades
+    // Fetch exact on-chain timestamps for the NEWEST 30 unique blocks containing real trades
     const uniqueBlockNums = [
       ...new Set(
         rawTradeLogs
           .map((l) => l.blockNumber)
           .filter((b): b is bigint => typeof b === 'bigint')
       ),
-    ].slice(0, 30);
+    ].slice(-30);
 
     const blockTsMap = new Map<string, number>();
     await Promise.all(
@@ -232,8 +236,10 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    const launches = await Promise.all(
-      allLaunches.map(async (tokenAddr) => {
+    // Cap to newest 25 launches to protect against permissionless N+1 RPC amplification DoS
+    const boundedLaunches = allLaunches.slice(-25);
+    const launchSettled = await Promise.allSettled(
+      boundedLaunches.map(async (tokenAddr) => {
         const [cfg, totalRaisedWei, remainingWei] = await Promise.all([
           client.readContract({
             address: hubAddr,
@@ -303,7 +309,8 @@ export async function GET(req: NextRequest) {
             toBlock: latestBlock,
           });
           for (const tl of tLogs) {
-            if (tl.args.to) holderCandidateSet.add(String(tl.args.to).toLowerCase());
+            const toAddr = tl.args.to ? String(tl.args.to).toLowerCase() : '';
+            if (toAddr && toAddr !== zeroAddress) holderCandidateSet.add(toAddr);
           }
         } catch {
           // ignore
@@ -413,6 +420,9 @@ export async function GET(req: NextRequest) {
         };
       })
     );
+    const launches = launchSettled
+      .filter((r): r is PromiseFulfilledResult<NonNullable<typeof r extends PromiseFulfilledResult<infer T> ? T : never>> => r.status === 'fulfilled')
+      .map((r) => r.value);
 
     return NextResponse.json({
       deployed: true,
@@ -427,10 +437,11 @@ export async function GET(req: NextRequest) {
       launches: launches.reverse(), // newest launches first
     });
   } catch (err) {
+    console.error('[bsc-chain] RPC sync error:', err);
     return NextResponse.json(
       {
         deployed: false,
-        error: err instanceof Error ? err.message : 'Failed to query BSC Testnet',
+        error: 'Unable to sync BSC Testnet state right now. Please retry.',
         launches: [],
       },
       { status: 500 }

@@ -175,14 +175,23 @@ export function FairLaunchStudio({
   const [currentProof, setCurrentProof] = useState<GeneratedZKProof | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [radarState, setRadarState] = useState<RadarPulseState>('standby');
+  const [defenseError, setDefenseError] = useState<string | null>(null);
+  const fetchReqIdRef = useRef(0);
+
+  // Invalidate any proof bound to a previous MetaMask account when wallet changes
+  useEffect(() => {
+    setCurrentProof(null);
+  }, [connectedWallet]);
 
   const fetchOnChainState = useCallback(async () => {
+    const reqId = ++fetchReqIdRef.current;
     setChainLoading(true);
     setChainError(null);
     try {
       const qs = connectedWallet ? `?wallet=${encodeURIComponent(connectedWallet)}` : '';
       const res = await fetch(`/api/bsc-chain${qs}`, { cache: 'no-store' });
       const data = (await res.json()) as ChainApiResponse;
+      if (reqId !== fetchReqIdRef.current) return;
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Failed to sync BSC Testnet state.');
       }
@@ -200,14 +209,20 @@ export function FairLaunchStudio({
         });
       }
     } catch (err) {
+      if (reqId !== fetchReqIdRef.current) return;
       setChainError(err instanceof Error ? err.message : 'BSC Testnet RPC sync error.');
     } finally {
-      setChainLoading(false);
+      if (reqId === fetchReqIdRef.current) {
+        setChainLoading(false);
+      }
     }
   }, [connectedWallet]);
 
   useEffect(() => {
     setMetaMap(loadCoinMetaMap());
+  }, []);
+
+  useEffect(() => {
     fetchOnChainState();
   }, [fetchOnChainState]);
 
@@ -256,6 +271,9 @@ export function FairLaunchStudio({
   function openTerminal(tokenAddress: string) {
     setActiveTokenAddr(tokenAddress.toLowerCase());
     setCurrentProof(null);
+    setDefenseResults([]);
+    setDefenseError(null);
+    setRadarState('standby');
     setTxNotice(null);
     setStudioView('terminal');
   }
@@ -271,6 +289,8 @@ export function FairLaunchStudio({
         ok: false,
         msg: err instanceof Error ? err.message : 'Failed to process image.',
       });
+    } finally {
+      e.target.value = '';
     }
   }
 
@@ -302,6 +322,24 @@ export function FairLaunchStudio({
       setCreateFeedback({ ok: false, msg: 'Please enter a Coin Name and Ticker Symbol.' });
       return;
     }
+    const parsedSupply = Number(newSupply);
+    const parsedWin = Math.round(Number(newWindowMins));
+    const c1 = Number(newCapT1);
+    const c2 = Number(newCapT2);
+    const c3 = Number(newCapT3);
+    if (!Number.isFinite(parsedSupply) || parsedSupply < 1000 || parsedSupply > 1_000_000_000) {
+      setCreateFeedback({ ok: false, msg: 'Sale supply must be between 1,000 and 1,000,000,000 tokens.' });
+      return;
+    }
+    if (!Number.isFinite(parsedWin) || parsedWin < 5 || parsedWin > 43_200) {
+      setCreateFeedback({ ok: false, msg: 'Private window must be between 5 and 43,200 minutes (30 days).' });
+      return;
+    }
+    if (!Number.isFinite(c1) || !Number.isFinite(c2) || !Number.isFinite(c3) || c1 <= 0 || c1 > c2 || c2 > c3) {
+      setCreateFeedback({ ok: false, msg: 'Tier caps must be positive and non-decreasing (T1 <= T2 <= T3).' });
+      return;
+    }
+
     setCreatingLaunch(true);
     setCreateFeedback(null);
 
@@ -310,15 +348,11 @@ export function FairLaunchStudio({
       const { txHash, deployedTokenAddress } = await createPrivateLaunchOnChain({
         name: newName.trim(),
         symbol: newSymbol.trim().toUpperCase(),
-        saleTokens: String(Math.max(1000, Number(newSupply) || 100_000)),
-        windowMinutes: Math.max(5, Number(newWindowMins) || 30),
+        saleTokens: parsedSupply.toFixed(0),
+        windowMinutes: parsedWin,
         merkleRoot: snapshot.merkleRoot,
         launchScope: scope,
-        tierCapsVbnb: [
-          String(Math.max(0.1, Number(newCapT1) || 0.5)),
-          String(Math.max(0.2, Number(newCapT2) || 1.5)),
-          String(Math.max(0.5, Number(newCapT3) || 3.0)),
-        ],
+        tierCapsVbnb: [c1.toFixed(4), c2.toFixed(4), c3.toFixed(4)],
         tierFeesBps: [100, 60, 25],
       });
 
@@ -334,11 +368,12 @@ export function FairLaunchStudio({
       if (deployedTokenAddress) {
         setActiveTokenAddr(deployedTokenAddress.toLowerCase());
       }
-      setCreateFeedback({
-        ok: true,
-        msg: `Deployed ${newName.trim()} ($${newSymbol.trim().toUpperCase()}) live on BSC Testnet!`,
-        txHash,
-      });
+      const successMsg = `Deployed ${newName.trim()} ($${newSymbol.trim().toUpperCase()}) live on BSC Testnet!`;
+      setCreateFeedback({ ok: true, msg: successMsg, txHash });
+      setTxNotice({ ok: true, text: successMsg, txHash });
+      setNewName('');
+      setNewSymbol('');
+      setNewDesc('');
       setStudioView('terminal');
     } catch (err) {
       setCreateFeedback({
@@ -388,6 +423,15 @@ export function FairLaunchStudio({
     setTxNotice(null);
     try {
       if (orderSide === 'sell') {
+        const sellNum = Number(sellTokenAmount);
+        if (!Number.isFinite(sellNum) || sellNum <= 0) {
+          throw new Error('Enter a valid positive token amount to sell.');
+        }
+        if (connectedWallet && sellNum > activeLaunch.walletTokenBalance) {
+          throw new Error(
+            `Sell amount exceeds your on-chain balance (${activeLaunch.walletTokenBalance.toLocaleString()} ${activeLaunch.symbol}).`
+          );
+        }
         const { sellHash } = await executePublicSellOnChain({
           tokenAddress: activeLaunch.tokenAddress as Address,
           tokenAmountHuman: sellTokenAmount,
@@ -399,6 +443,16 @@ export function FairLaunchStudio({
         });
         await fetchOnChainState();
       } else {
+        const buyNum = Number(buyAmountVbnb);
+        if (!Number.isFinite(buyNum) || buyNum <= 0) {
+          throw new Error('Enter a valid positive vBNB amount to buy.');
+        }
+        const activeCap = activeLaunch.tierCaps[selectedTier - 1] ?? 3;
+        if (!activeLaunch.isPublicPhase && buyNum > activeCap) {
+          throw new Error(
+            `Amount (${buyNum} vBNB) exceeds Tier ${selectedTier} cap (${activeCap} vBNB). Reduce buy amount or pick a higher tier.`
+          );
+        }
         if (!activeLaunch.isPublicPhase && !currentProof) {
           throw new Error('Generate your Groth16 ZK Proof first (Step 1) before buying during the Private Window.');
         }
@@ -408,11 +462,14 @@ export function FairLaunchStudio({
           encodedProof: activeLaunch.isPublicPhase
             ? '0x'
             : currentProof!.encodedOpenFourProof,
+          expectedRecipient: activeLaunch.isPublicPhase ? undefined : currentProof!.boundRecipient,
         });
         setRadarState('zk_buy');
         setTxNotice({
           ok: true,
-          text: `On-chain ZK Buy confirmed on BSC Testnet (${buyAmountVbnb} vBNB -> ${activeLaunch.symbol})!`,
+          text: activeLaunch.isPublicPhase
+            ? `On-chain Public Buy confirmed on BSC Testnet (${buyAmountVbnb} vBNB -> ${activeLaunch.symbol})!`
+            : `On-chain ZK Buy confirmed on BSC Testnet (${buyAmountVbnb} vBNB -> ${activeLaunch.symbol})!`,
           txHash: buyHash,
         });
         setCurrentProof(null);
@@ -428,10 +485,14 @@ export function FairLaunchStudio({
     }
   }
 
-  function handleCopy(key: string, text: string) {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1600);
+  async function handleCopy(key: string, text: string) {
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1600);
+    } catch {
+      // ignore non-HTTPS clipboard block
+    }
   }
 
   async function runLiveDefenseProbe(
@@ -439,6 +500,7 @@ export function FairLaunchStudio({
   ) {
     if (!activeLaunch) return;
     setDefenseProbing(scenario);
+    setDefenseError(null);
     try {
       const res = await fetch('/api/verify-defense', {
         method: 'POST',
@@ -446,26 +508,32 @@ export function FairLaunchStudio({
         body: JSON.stringify({
           scenario,
           tokenAddress: activeLaunch.tokenAddress,
-          tradeModule: activeLaunch.tradeModule,
           buyerAddress: connectedWallet || DEPLOYED.deployer,
           encodedProof: currentProof?.encodedOpenFourProof || '0x',
         }),
       });
       const data = await res.json();
-      if (data.ok) {
-        setRadarState(scenario === 'mempool_theft' ? 'theft_blocked' : 'sybil_blocked');
-        setDefenseResults((prev) => [
-          {
-            scenario,
-            blockNumber: data.blockNumber,
-            allowed: data.allowed,
-            nonRevertingCompliant: data.nonRevertingCompliant,
-            decodedError: data.decodedError,
-            rawRevertSelector: data.rawRevertSelector,
-          },
-          ...prev.slice(0, 5),
-        ]);
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Defense probe failed on BSC Testnet.');
       }
+      if (!data.allowed) {
+        setRadarState(scenario === 'mempool_theft' ? 'theft_blocked' : 'sybil_blocked');
+      } else {
+        setRadarState('standby');
+      }
+      setDefenseResults((prev) => [
+        {
+          scenario,
+          blockNumber: data.blockNumber,
+          allowed: Boolean(data.allowed),
+          nonRevertingCompliant: Boolean(data.nonRevertingCompliant),
+          decodedError: data.decodedError,
+          rawRevertSelector: data.rawRevertSelector,
+        },
+        ...prev.slice(0, 5),
+      ]);
+    } catch (err) {
+      setDefenseError(err instanceof Error ? err.message : 'Live BSC Testnet probe failed.');
     } finally {
       setDefenseProbing(null);
     }
@@ -501,13 +569,16 @@ export function FairLaunchStudio({
           }
         : null,
     };
+    const safeSym = activeLaunch.symbol.replace(/[^a-zA-Z0-9_-]/g, '') || 'token';
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `veilfour-compliance-receipt-${activeLaunch.symbol}.json`;
+    a.download = `veilfour-compliance-receipt-${safeSym}.json`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const hygieneScore = useMemo(() => {
@@ -781,10 +852,23 @@ export function FairLaunchStudio({
       {studioView === 'terminal' && (
         <div className="w-full">
           {!activeLaunch ? (
-            <div className="flex items-center justify-center gap-2 py-24 text-sm text-zinc-400">
-              <Loader2 className="h-5 w-5 animate-spin text-violet-400" />
-              Syncing live contracts from BSC Testnet...
-            </div>
+            chainLoading ? (
+              <div className="flex items-center justify-center gap-2 py-24 text-sm text-zinc-400">
+                <Loader2 className="h-5 w-5 animate-spin text-violet-400" />
+                Syncing live contracts from BSC Testnet...
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-3 py-24 text-sm text-zinc-400">
+                <span>No live launches loaded from BSC Testnet yet.</span>
+                <button
+                  type="button"
+                  onClick={fetchOnChainState}
+                  className="rounded-full border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                >
+                  Retry BSC Testnet Sync
+                </button>
+              </div>
+            )
           ) : (
             <>
               {/* Live Token Header Strip */}
@@ -1181,19 +1265,31 @@ export function FairLaunchStudio({
                           </button>
                         </div>
 
+                        {defenseError && (
+                          <div className="mt-3 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 font-mono-num text-[11px] text-rose-200">
+                            {defenseError}
+                          </div>
+                        )}
+
                         {defenseResults.length > 0 && (
                           <div className="mt-3 space-y-2">
                             {defenseResults.map((r, i) => (
                               <div
                                 key={`${r.scenario}-${i}`}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-400/25 bg-emerald-500/[0.07] px-3 py-2 font-mono-num text-[11px]"
+                                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 font-mono-num text-[11px] ${
+                                  !r.allowed
+                                    ? 'border-emerald-400/25 bg-emerald-500/[0.07]'
+                                    : 'border-amber-400/30 bg-amber-500/[0.07]'
+                                }`}
                               >
-                                <span className="text-emerald-300">
-                                  ✓ BLOCKED ON-CHAIN (Block #{r.blockNumber.toLocaleString()}) ·{' '}
+                                <span className={!r.allowed ? 'text-emerald-300' : 'text-amber-200'}>
+                                  {!r.allowed ? '✓ BLOCKED ON-CHAIN' : 'ℹ ALLOWED ON-CHAIN'} (Block #
+                                  {r.blockNumber.toLocaleString()}) ·{' '}
                                   <strong className="text-white">{r.decodedError}</strong>
                                 </span>
                                 <span className="text-zinc-400">
-                                  allowed={String(r.allowed)} · nonReverting=true · {r.rawRevertSelector}
+                                  allowed={String(r.allowed)} · nonReverting=
+                                  {String(r.nonRevertingCompliant)} · {r.rawRevertSelector}
                                 </span>
                               </div>
                             ))}
@@ -1371,11 +1467,14 @@ export function FairLaunchStudio({
                           <span className="font-mono-num text-zinc-400">
                             Est. receive:{' '}
                             <strong className="text-white">
-                              {Math.round(
-                                (Number(buyAmountVbnb) || 0) / Math.max(0.0001, activeLaunch.priceVbnb)
-                              ).toLocaleString()}{' '}
+                              {Math.round(Math.max(0, Number(buyAmountVbnb) || 0) * 1000).toLocaleString()}{' '}
                               {activeLaunch.symbol}
                             </strong>
+                            {!activeLaunch.isPublicPhase && (
+                              <span className="ml-2 text-violet-300">
+                                (Cap: {activeLaunch.tierCaps[selectedTier - 1] ?? 3} vBNB)
+                              </span>
+                            )}
                           </span>
                         </div>
                         <input
@@ -1490,7 +1589,9 @@ export function FairLaunchStudio({
                         <CheckCircle2 className="h-4 w-4" />
                         {isSendingOnChain
                           ? 'Confirming on BSC Testnet...'
-                          : `2. Buy $${activeLaunch.symbol} On-Chain (BSC Testnet)`}
+                          : activeLaunch.isPublicPhase
+                            ? `Buy $${activeLaunch.symbol} On-Chain (Public Phase)`
+                            : `2. Buy $${activeLaunch.symbol} On-Chain (BSC Testnet)`}
                       </button>
                     </>
                   ) : (

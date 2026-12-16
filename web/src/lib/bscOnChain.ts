@@ -5,6 +5,7 @@ import {
   custom,
   parseEther,
   formatEther,
+  decodeEventLog,
   type Hex,
   type Address,
   createPublicClient,
@@ -13,6 +14,20 @@ import { bscTestnet } from 'viem/chains';
 import deployedData from './deployedContracts.json';
 
 export const DEPLOYED = deployedData;
+
+const STRICT_DECIMAL_RE = /^\d+(\.\d{1,18})?$/;
+
+function parsePositiveEther(raw: string, label: string): bigint {
+  const cleaned = raw.trim();
+  if (!STRICT_DECIMAL_RE.test(cleaned)) {
+    throw new Error(`${label} must be a valid positive decimal number.`);
+  }
+  const wei = parseEther(cleaned);
+  if (wei <= 0n) {
+    throw new Error(`${label} must be greater than zero.`);
+  }
+  return wei;
+}
 
 export const VBNB_ABI = [
   {
@@ -52,6 +67,20 @@ export const VBNB_ABI = [
 ] as const;
 
 export const LAUNCH_HUB_ABI = [
+  {
+    type: 'event',
+    name: 'PrivateLaunchCreated',
+    inputs: [
+      { name: 'token', type: 'address', indexed: true },
+      { name: 'name', type: 'string', indexed: false },
+      { name: 'symbol', type: 'string', indexed: false },
+      { name: 'creator', type: 'address', indexed: true },
+      { name: 'tradeModule', type: 'address', indexed: false },
+      { name: 'customData', type: 'address', indexed: false },
+      { name: 'launchScope', type: 'uint256', indexed: false },
+      { name: 'privateWindowEnd', type: 'uint256', indexed: false },
+    ],
+  },
   {
     type: 'function',
     name: 'createPrivateLaunch',
@@ -105,6 +134,20 @@ export const LAUNCH_HUB_ABI = [
 
 export const CUSTOM_DATA_ABI = [
   {
+    type: 'error',
+    name: 'ClubPassAlreadyClaimed',
+    inputs: [
+      { name: 'clubEpoch', type: 'uint256' },
+      { name: 'nullifierHash', type: 'uint256' },
+    ],
+  },
+  { type: 'error', name: 'InvalidClubProof', inputs: [] },
+  {
+    type: 'error',
+    name: 'InvalidClubThreshold',
+    inputs: [{ name: 'minThreshold', type: 'uint256' }],
+  },
+  {
     type: 'function',
     name: 'claimAnonymousClubPass',
     inputs: [
@@ -129,38 +172,49 @@ export async function ensureBscTestnetWallet(): Promise<{
     throw new Error('No EVM wallet (MetaMask / Rabby) detected in browser.');
   }
 
-  try {
-    await window.ethereum.request({
-      method: 'wallet_switchEthereumChain',
-      params: [{ chainId: '0x61' }],
-    });
-  } catch {
-    await window.ethereum.request({
-      method: 'wallet_addEthereumChain',
-      params: [
-        {
-          chainId: '0x61',
-          chainName: 'BNB Smart Chain Testnet',
-          nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
-          rpcUrls: ['https://bsc-testnet-rpc.publicnode.com'],
-          blockExplorerUrls: ['https://testnet.bscscan.com'],
-        },
-      ],
-    });
-  }
-
   const accounts = (await window.ethereum.request({
     method: 'eth_requestAccounts',
   })) as Address[];
   const account = accounts[0];
   if (!account) throw new Error('Wallet connection rejected.');
 
+  try {
+    await window.ethereum.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: '0x61' }],
+    });
+  } catch (err) {
+    const code = (err as { code?: number })?.code;
+    if (code === 4902) {
+      await window.ethereum.request({
+        method: 'wallet_addEthereumChain',
+        params: [
+          {
+            chainId: '0x61',
+            chainName: 'BNB Smart Chain Testnet',
+            nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
+            rpcUrls: ['https://bsc-testnet-rpc.publicnode.com'],
+            blockExplorerUrls: ['https://testnet.bscscan.com'],
+          },
+        ],
+      });
+    } else {
+      throw new Error('Please switch your wallet to BNB Smart Chain Testnet (Chain ID 97).');
+    }
+  }
+
+  const activeChain = String(
+    await window.ethereum.request({ method: 'eth_chainId' })
+  ).toLowerCase();
+  if (activeChain !== '0x61') {
+    throw new Error(`Wrong network (${activeChain}). Please switch to BSC Testnet (0x61).`);
+  }
+
   const walletClient = createWalletClient({
     account,
     chain: bscTestnet,
     transport: custom(window.ethereum),
   });
-  // Use custom(window.ethereum) instead of direct browser http() so Nym CSP & LeakGuard never block receipts!
   const publicClient = createPublicClient({
     chain: bscTestnet,
     transport: custom(window.ethereum),
@@ -181,9 +235,13 @@ export async function claimVbnbFaucetOnChain(): Promise<{ hash: Hex; balanceAfte
     abi: VBNB_ABI,
     functionName: 'claimFaucet',
   });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000, pollingInterval: 1_500 });
-  if (receipt.status === 'reverted') {
-    throw new Error('Transaction reverted on BSC Testnet.');
+  const receipt = await publicClient.waitForTransactionReceipt({
+    hash,
+    timeout: 60_000,
+    pollingInterval: 1_500,
+  });
+  if (receipt.status !== 'success') {
+    throw new Error('Faucet claim reverted on BSC Testnet.');
   }
   const bal = await publicClient.readContract({
     address: DEPLOYED.contracts.quoteTokenVBNB as Address,
@@ -198,15 +256,26 @@ export async function executePrivateBuyOnChain(params: {
   tokenAddress: Address;
   quoteAmountVbnb: string;
   encodedProof: Hex;
-}): Promise<{ approveHash: Hex; buyHash: Hex }> {
+  expectedRecipient?: Address;
+}): Promise<{ approveHash: Hex | null; buyHash: Hex }> {
   if (!DEPLOYED.deployed || !DEPLOYED.contracts.quoteTokenVBNB || !DEPLOYED.contracts.launchHub) {
     throw new Error('BSC Testnet contracts not deployed yet.');
   }
+  const quoteWei = parsePositiveEther(params.quoteAmountVbnb, 'Buy amount (vBNB)');
+  const tokenAmount = quoteWei * 1000n;
+  // Allow up to 10% max fee buffer (matching MAX_FEE_BPS = 1000) so high-fee launches don't false-slip
+  const maxPay = (quoteWei * 110n) / 100n;
+
   const { account, walletClient, publicClient } = await ensureBscTestnetWallet();
 
-  const quoteWei = parseEther(params.quoteAmountVbnb);
-  const tokenAmount = quoteWei * 1000n;
-  const maxPay = (quoteWei * 105n) / 100n;
+  if (
+    params.expectedRecipient &&
+    params.expectedRecipient.toLowerCase() !== account.toLowerCase()
+  ) {
+    throw new Error(
+      `Active wallet (${account.slice(0, 8)}...) does not match the Groth16 proof recipient (${params.expectedRecipient.slice(0, 8)}...). Regenerate your ZK proof.`
+    );
+  }
 
   const currentAllowance = await publicClient.readContract({
     address: DEPLOYED.contracts.quoteTokenVBNB as Address,
@@ -215,7 +284,7 @@ export async function executePrivateBuyOnChain(params: {
     args: [account, DEPLOYED.contracts.launchHub as Address],
   });
 
-  let approveHash: Hex = '0x0000000000000000000000000000000000000000000000000000000000000000';
+  let approveHash: Hex | null = null;
   if (currentAllowance < maxPay) {
     approveHash = await walletClient.writeContract({
       account,
@@ -225,7 +294,14 @@ export async function executePrivateBuyOnChain(params: {
       functionName: 'approve',
       args: [DEPLOYED.contracts.launchHub as Address, maxPay],
     });
-    await publicClient.waitForTransactionReceipt({ hash: approveHash, timeout: 60_000, pollingInterval: 1_500 });
+    const appReceipt = await publicClient.waitForTransactionReceipt({
+      hash: approveHash,
+      timeout: 60_000,
+      pollingInterval: 1_500,
+    });
+    if (appReceipt.status !== 'success') {
+      throw new Error('vBNB approval transaction reverted on BSC Testnet.');
+    }
   }
 
   const buyHash = await walletClient.writeContract({
@@ -236,7 +312,16 @@ export async function executePrivateBuyOnChain(params: {
     functionName: 'buy',
     args: [params.tokenAddress, tokenAmount, maxPay, 0n, params.encodedProof],
   });
-  await publicClient.waitForTransactionReceipt({ hash: buyHash, timeout: 60_000, pollingInterval: 1_500 });
+  const buyReceipt = await publicClient.waitForTransactionReceipt({
+    hash: buyHash,
+    timeout: 60_000,
+    pollingInterval: 1_500,
+  });
+  if (buyReceipt.status !== 'success') {
+    throw new Error(
+      'Buy transaction reverted on-chain (check tier cap, vBNB balance, or ZK proof validity).'
+    );
+  }
 
   return { approveHash, buyHash };
 }
@@ -244,22 +329,46 @@ export async function executePrivateBuyOnChain(params: {
 export async function executePublicSellOnChain(params: {
   tokenAddress: Address;
   tokenAmountHuman: string;
-}): Promise<{ approveHash: Hex; sellHash: Hex }> {
+}): Promise<{ approveHash: Hex | null; sellHash: Hex }> {
   if (!DEPLOYED.deployed || !DEPLOYED.contracts.launchHub) {
     throw new Error('BSC Testnet contracts not deployed yet.');
   }
-  const { account, walletClient, publicClient } = await ensureBscTestnetWallet();
-  const amountWei = parseEther(params.tokenAmountHuman);
+  const amountWei = parsePositiveEther(params.tokenAmountHuman, 'Sell token amount');
+  const expectedQuoteWei = amountWei / 1000n;
+  if (expectedQuoteWei <= 0n) {
+    throw new Error('Sell amount is too small (quote payout rounds to 0).');
+  }
+  // Enforce 5% slippage floor (never 0n!)
+  const minReceiveAmount = (expectedQuoteWei * 95n) / 100n;
 
-  const approveHash = await walletClient.writeContract({
-    account,
-    chain: bscTestnet,
+  const { account, walletClient, publicClient } = await ensureBscTestnetWallet();
+
+  const currentAllowance = await publicClient.readContract({
     address: params.tokenAddress,
     abi: VBNB_ABI,
-    functionName: 'approve',
-    args: [DEPLOYED.contracts.launchHub as Address, amountWei],
+    functionName: 'allowance',
+    args: [account, DEPLOYED.contracts.launchHub as Address],
   });
-  await publicClient.waitForTransactionReceipt({ hash: approveHash, timeout: 60_000, pollingInterval: 1_500 });
+
+  let approveHash: Hex | null = null;
+  if (currentAllowance < amountWei) {
+    approveHash = await walletClient.writeContract({
+      account,
+      chain: bscTestnet,
+      address: params.tokenAddress,
+      abi: VBNB_ABI,
+      functionName: 'approve',
+      args: [DEPLOYED.contracts.launchHub as Address, amountWei],
+    });
+    const appReceipt = await publicClient.waitForTransactionReceipt({
+      hash: approveHash,
+      timeout: 60_000,
+      pollingInterval: 1_500,
+    });
+    if (appReceipt.status !== 'success') {
+      throw new Error('Token approval reverted on BSC Testnet.');
+    }
+  }
 
   const sellHash = await walletClient.writeContract({
     account,
@@ -267,9 +376,16 @@ export async function executePublicSellOnChain(params: {
     address: DEPLOYED.contracts.launchHub as Address,
     abi: LAUNCH_HUB_ABI,
     functionName: 'sell',
-    args: [params.tokenAddress, amountWei, 0n, 0n, '0x'],
+    args: [params.tokenAddress, amountWei, minReceiveAmount, 0n, '0x'],
   });
-  await publicClient.waitForTransactionReceipt({ hash: sellHash, timeout: 60_000, pollingInterval: 1_500 });
+  const sellReceipt = await publicClient.waitForTransactionReceipt({
+    hash: sellHash,
+    timeout: 60_000,
+    pollingInterval: 1_500,
+  });
+  if (sellReceipt.status !== 'success') {
+    throw new Error('Sell transaction reverted on-chain (check balance or private window lock).');
+  }
 
   return { approveHash, sellHash };
 }
@@ -287,6 +403,15 @@ export async function createPrivateLaunchOnChain(params: {
   if (!DEPLOYED.deployed || !DEPLOYED.contracts.launchHub) {
     throw new Error('BSC Testnet contracts not deployed yet.');
   }
+  const saleWei = parsePositiveEther(params.saleTokens, 'Sale supply');
+  const cap0 = parsePositiveEther(params.tierCapsVbnb[0], 'Tier 1 cap');
+  const cap1 = parsePositiveEther(params.tierCapsVbnb[1], 'Tier 2 cap');
+  const cap2 = parsePositiveEther(params.tierCapsVbnb[2], 'Tier 3 cap');
+  if (!Number.isFinite(params.windowMinutes) || params.windowMinutes < 5) {
+    throw new Error('Private window must be an integer >= 5 minutes.');
+  }
+  const windowSec = BigInt(Math.round(params.windowMinutes) * 60);
+
   const { account, walletClient, publicClient } = await ensureBscTestnetWallet();
   const txHash = await walletClient.writeContract({
     account,
@@ -297,31 +422,41 @@ export async function createPrivateLaunchOnChain(params: {
     args: [
       params.name,
       params.symbol,
-      parseEther(params.saleTokens),
-      BigInt(params.windowMinutes * 60),
+      saleWei,
+      windowSec,
       BigInt(params.merkleRoot),
       BigInt(params.launchScope),
       [100n, 1000n, 10000n],
-      [
-        parseEther(params.tierCapsVbnb[0]),
-        parseEther(params.tierCapsVbnb[1]),
-        parseEther(params.tierCapsVbnb[2]),
-      ],
+      [cap0, cap1, cap2],
       params.tierFeesBps,
       100,
       true,
     ],
   });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 60_000, pollingInterval: 1_500 });
+  const receipt = await publicClient.waitForTransactionReceipt({
+    hash: txHash,
+    timeout: 60_000,
+    pollingInterval: 1_500,
+  });
+  if (receipt.status !== 'success') {
+    throw new Error('createPrivateLaunch transaction reverted on BSC Testnet.');
+  }
+
   let deployedTokenAddress: Address | null = null;
   for (const log of receipt.logs) {
-    if (
-      log.address.toLowerCase() === DEPLOYED.contracts.launchHub.toLowerCase() &&
-      log.topics.length >= 2 &&
-      log.topics[1]
-    ) {
-      deployedTokenAddress = `0x${log.topics[1].slice(26)}` as Address;
-      break;
+    if (log.address.toLowerCase() !== DEPLOYED.contracts.launchHub.toLowerCase()) continue;
+    try {
+      const decoded = decodeEventLog({
+        abi: LAUNCH_HUB_ABI,
+        data: log.data,
+        topics: log.topics,
+      });
+      if (decoded.eventName === 'PrivateLaunchCreated') {
+        deployedTokenAddress = decoded.args.token;
+        break;
+      }
+    } catch {
+      // ignore non-matching logs
     }
   }
   return { txHash, deployedTokenAddress };
@@ -334,11 +469,17 @@ export async function claimAnonymousClubPassOnChain(params: {
   nullifierHash: string;
   minThreshold: number;
   clubEpoch: string;
+  boundRecipient: Address;
 }): Promise<{ txHash: Hex }> {
   if (!DEPLOYED.deployed || !DEPLOYED.contracts.flagshipCustomData) {
     throw new Error('BSC Testnet ZKPrivacyCustomData contract not deployed.');
   }
   const { account, walletClient, publicClient } = await ensureBscTestnetWallet();
+  if (account.toLowerCase() !== params.boundRecipient.toLowerCase()) {
+    throw new Error(
+      `Connected wallet (${account.slice(0, 8)}...) does not match proof Fresh Wallet (${params.boundRecipient.slice(0, 8)}...). Click "Use Connected Wallet" and regenerate the card.`
+    );
+  }
   const txHash = await walletClient.writeContract({
     account,
     chain: bscTestnet,
@@ -362,8 +503,8 @@ export async function claimAnonymousClubPassOnChain(params: {
     timeout: 60_000,
     pollingInterval: 1_500,
   });
-  if (receipt.status === 'reverted') {
-    throw new Error('On-chain claim reverted (check recipient binding or replay epoch).');
+  if (receipt.status !== 'success') {
+    throw new Error('On-chain club pass claim reverted (epoch already claimed or invalid proof).');
   }
   return { txHash };
 }

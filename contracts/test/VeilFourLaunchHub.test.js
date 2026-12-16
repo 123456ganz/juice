@@ -114,10 +114,43 @@ describe('VeilFourLaunchHub + VeilQuoteToken (vBNB) End-to-End', function () {
 
     expect(await memeToken.balanceOf(freshBuyer.address)).to.equal(ethers.parseEther('1000'));
 
-    // 4. Advance past Private Window and sell 500 sPEPE back for vBNB
+    // 4. Advance past Private Window and sell 500 sPEPE back for vBNB — verify sell fee is disbursed to creator!
+    const creatorBalBeforeSell = await vbnb.balanceOf(creator.address);
     await time.increase(3601);
     await (await memeToken.connect(freshBuyer).approve(await hub.getAddress(), ethers.parseEther('500'))).wait();
-    await (await hub.connect(freshBuyer).sell(memeTokenAddr, ethers.parseEther('500'), 0, 0, '0x')).wait();
+    await (await hub.connect(freshBuyer).sell(memeTokenAddr, ethers.parseEther('500'), ethers.parseEther('0.49'), 0, '0x')).wait();
     expect(await memeToken.balanceOf(freshBuyer.address)).to.equal(ethers.parseEther('500'));
+    const creatorBalAfterSell = await vbnb.balanceOf(creator.address);
+    // 1.00% sell fee on 0.5 vBNB = 0.005 vBNB received by feeRecipient (creator), NOT trapped!
+    expect(creatorBalAfterSell - creatorBalBeforeSell).to.equal(ethers.parseEther('0.005'));
+
+    // 5. Rejects native BNB sent accidentally to ERC-20 vBNB buy() & rejects honeypot fees > 10%
+    let nativeReverted = false;
+    try {
+      await hub.connect(freshBuyer).buy(memeTokenAddr, ethers.parseEther('10'), ethers.parseEther('1'), 0, '0x', { value: 1n });
+    } catch {
+      nativeReverted = true;
+    }
+    expect(nativeReverted).to.equal(true);
+
+    let honeypotReverted = false;
+    try {
+      await hub.connect(creator).createPrivateLaunch(
+        'Honeypot',
+        'HONEY',
+        ethers.parseEther('10000'),
+        3600n,
+        BigInt(snapshot.merkleRoot),
+        111222333n,
+        [100n, 1000n, 10000n],
+        [ethers.parseEther('0.5'), ethers.parseEther('1.5'), ethers.parseEther('3.0')],
+        [100, 60, 25],
+        10001, // > MAX_FEE_BPS (1000)
+        true
+      );
+    } catch {
+      honeypotReverted = true;
+    }
+    expect(honeypotReverted).to.equal(true);
   });
 });

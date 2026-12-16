@@ -37,12 +37,14 @@ module.exports = {
   },
   networks: {
     hardhat: {
-      chainId: 97,
+      chainId: 31337,
     },
     bscTestnet: {
       url: process.env.BSC_TESTNET_RPC || 'https://bsc-testnet-rpc.publicnode.com',
       chainId: 97,
-      gasPrice: 150000000, // 0.15 gwei (current BSC Testnet base is 0.1 gwei)
+      gasPrice: process.env.BSC_TESTNET_GAS_PRICE
+        ? Number(process.env.BSC_TESTNET_GAS_PRICE)
+        : 150000000,
       accounts: loadTestnetPrivateKey(),
     },
   },

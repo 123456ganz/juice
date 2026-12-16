@@ -11,8 +11,8 @@ const path = require('path');
  */
 async function main() {
   const network = await hre.ethers.provider.getNetwork();
-  if (network.chainId === 56n || network.chainId === 4663n) {
-    throw new Error('BLOCKED: Mainnet deployment disabled by OpenFour developer safety rules.');
+  if (network.chainId !== 97n && network.chainId !== 31337n) {
+    throw new Error(`BLOCKED: Only BSC Testnet (97) or local Hardhat (31337) allowed; got chainId ${network.chainId}.`);
   }
 
   const [deployer] = await hre.ethers.getSigners();
@@ -121,9 +121,12 @@ async function main() {
   };
 
   const webConfigPath = path.resolve(__dirname, '../../web/src/lib/deployedContracts.json');
-  fs.writeFileSync(webConfigPath, JSON.stringify(deploymentInfo, null, 2));
-
-  console.log('\nDEPLOYMENT COMPLETE! Saved to web/src/lib/deployedContracts.json:');
+  if (hre.network.name === 'bscTestnet') {
+    fs.writeFileSync(webConfigPath, JSON.stringify(deploymentInfo, null, 2));
+    console.log('\nDEPLOYMENT COMPLETE! Saved to web/src/lib/deployedContracts.json:');
+  } else {
+    console.log('\nLocal test run complete — skipped overwriting live deployedContracts.json.');
+  }
   console.log(JSON.stringify(deploymentInfo, null, 2));
 }
 

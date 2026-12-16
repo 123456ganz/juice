@@ -127,6 +127,7 @@ export function AnonymousClubPanel({
         nullifierHash: clubProof.nullifierHash,
         minThreshold: clubProof.minThreshold,
         clubEpoch,
+        boundRecipient: clubProof.boundRecipient,
       });
       setClaimTxHash(txHash);
       setClaimStatus({
@@ -146,46 +147,65 @@ export function AnonymousClubPanel({
     }
   }
 
-  function handleCopyShareBundle() {
+  async function handleCopyShareBundle() {
     if (!clubProof) return;
-    navigator.clipboard.writeText(serializeShareBundle(clubProof));
-    setCopiedBundle(true);
-    setTimeout(() => setCopiedBundle(false), 1800);
+    try {
+      await navigator.clipboard?.writeText(serializeShareBundle(clubProof));
+      setCopiedBundle(true);
+      setTimeout(() => setCopiedBundle(false), 1800);
+    } catch {
+      // Clipboard blocked in non-HTTPS context
+    }
   }
 
   async function handleVerifyPastedBundle(tamper: boolean) {
+    let parsed: { proof?: Record<string, unknown>; publicSignals?: string[] };
     try {
-      const parsed = JSON.parse(pastedJson) as {
-        proof: Record<string, unknown>;
-        publicSignals: string[];
+      parsed = JSON.parse(pastedJson) as {
+        proof?: Record<string, unknown>;
+        publicSignals?: string[];
       };
-      if (!parsed.proof || !Array.isArray(parsed.publicSignals)) {
-        setVerifyResult({
-          valid: false,
-          verifyMs: 0,
-          detail: 'Invalid bundle format: missing proof or publicSignals.',
-        });
-        return;
-      }
-      const signals = [...parsed.publicSignals];
-      if (tamper && signals.length >= 3) {
-        signals[2] = (BigInt(signals[2]) + 1n).toString();
-      }
-      const res = await verifyExternalProof(parsed.proof, signals);
-      setVerifyResult({
-        valid: res.valid,
-        verifyMs: res.verifyMs,
-        detail: res.valid
-          ? `GROTH16 VALID (Verified in ${res.verifyMs}ms) — Cryptographically proven eligible without wallet link!`
-          : `GROTH16 REJECTED (${tamper ? 'Tampered threshold (+1) caught!' : 'Invalid proof or forged signal'})`,
-      });
     } catch {
       setVerifyResult({
         valid: false,
         verifyMs: 0,
         detail: 'Malformed JSON — paste a valid VeilFour Proof Card JSON bundle.',
       });
+      return;
     }
+
+    if (!parsed?.proof || !Array.isArray(parsed.publicSignals) || parsed.publicSignals.length !== 5) {
+      setVerifyResult({
+        valid: false,
+        verifyMs: 0,
+        detail: 'Invalid bundle format: requires proof + exactly 5 publicSignals.',
+      });
+      return;
+    }
+
+    const signals = [...parsed.publicSignals];
+    if (tamper) {
+      try {
+        signals[2] = (BigInt(signals[2]) + 1n).toString();
+      } catch {
+        setVerifyResult({
+          valid: false,
+          verifyMs: 0,
+          detail: 'Invalid numeric threshold in publicSignals[2].',
+        });
+        return;
+      }
+    }
+
+    const res = await verifyExternalProof(parsed.proof, signals, snapshot?.merkleRoot);
+    const provenFloor = Number(signals[2] || 0).toLocaleString();
+    setVerifyResult({
+      valid: res.valid,
+      verifyMs: res.verifyMs,
+      detail: res.valid
+        ? `GROTH16 VALID (Verified in ${res.verifyMs}ms · Canonical Root Matched · Proven Floor >= ${provenFloor} pts) — Eligible with 0% wallet link!`
+        : `GROTH16 REJECTED (${tamper ? 'Tampered threshold (+1) caught!' : res.reason || 'Invalid proof or untrusted root'})`,
+    });
   }
 
   return (

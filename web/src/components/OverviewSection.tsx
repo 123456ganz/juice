@@ -76,7 +76,7 @@ export function OverviewSection({
               </span>
               <span className="inline-flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#F5B942]" />
-                BSC Testnet Live · 8/8 Tests Passing
+                BSC Testnet Live · 10/10 Tests Passing
               </span>
               <span className="inline-flex items-center gap-2">
                 <span
@@ -91,7 +91,7 @@ export function OverviewSection({
         </div>
 
         {/* Bottom-Center Floating Glass Morph Switcher (inspired by Panel 4's Morning/Night pill) */}
-        <div className="mx-auto mb-8 flex items-center gap-1 rounded-full border border-white/12 bg-black/55 p-1.5 backdrop-blur-xl">
+        <div className="mx-auto mb-8 flex max-w-[calc(100%-2rem)] flex-wrap items-center justify-center gap-1 rounded-full border border-white/12 bg-black/55 p-1.5 backdrop-blur-xl">
           {(
             [
               { id: 'auto', label: 'Scroll Choreography' },
@@ -147,7 +147,7 @@ export function OverviewSection({
               enforcing per-identity BNB caps with zero link to your main holdings.
             </p>
 
-            <div className="mt-8 grid grid-cols-2 gap-6 border-t border-white/[0.08] pt-8">
+            <div className="mt-8 grid grid-cols-1 gap-6 border-t border-white/[0.08] pt-8 sm:grid-cols-2">
               <div>
                 <div className="font-display text-2xl font-semibold text-white">Recipient Bound</div>
                 <p className="mt-1 text-sm text-zinc-400">

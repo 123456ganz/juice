@@ -17,6 +17,8 @@ declare global {
   interface Window {
     ethereum?: {
       request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+      on?: (event: string, listener: (...args: unknown[]) => void) => void;
+      removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
     };
   }
 }
@@ -42,6 +44,34 @@ export default function HomePage() {
       .catch((err) =>
         setSnapshotError(err instanceof Error ? err.message : 'Failed to load ZK snapshot')
       );
+
+    const eth = typeof window !== 'undefined' ? window.ethereum : undefined;
+    if (!eth) return;
+
+    // Sync already-authorized wallet on load & listen to MetaMask account/chain switches
+    eth
+      .request({ method: 'eth_accounts' })
+      .then((accs) => {
+        const list = accs as string[];
+        if (list?.[0]) setConnectedWallet(list[0]);
+      })
+      .catch(() => {});
+
+    const onAccountsChanged = (accs: unknown) => {
+      const list = Array.isArray(accs) ? (accs as string[]) : [];
+      setConnectedWallet(list[0] ?? null);
+      setLatestLaunchProof(null);
+    };
+    const onChainChanged = () => {
+      setLatestLaunchProof(null);
+    };
+
+    eth.on?.('accountsChanged', onAccountsChanged);
+    eth.on?.('chainChanged', onChainChanged);
+    return () => {
+      eth.removeListener?.('accountsChanged', onAccountsChanged);
+      eth.removeListener?.('chainChanged', onChainChanged);
+    };
   }, []);
 
   function navigate(page: NavPage) {
