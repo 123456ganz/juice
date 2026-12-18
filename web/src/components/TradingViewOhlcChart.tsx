@@ -269,6 +269,8 @@ export function TradingViewOhlcChart({
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
       priceScaleId: '',
+      priceLineVisible: false,
+      lastValueVisible: false,
     });
     volumeSeries.priceScale().applyOptions({
       scaleMargins: { top: 0.78, bottom: 0 },

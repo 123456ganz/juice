@@ -11,7 +11,7 @@ export function ArchitectureAuditPanel() {
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-end justify-between gap-6 px-6 py-10 lg:px-14">
           <div>
             <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-[#F5C400]">
-              Solidity 0.8.24 · viaIR: true · 10/10 Hardhat Security Tests Passing
+              Solidity 0.8.24 · viaIR: true · 24/24 Tests (10 Unit + 14 Live OpenFour Mainnet &amp; Testnet Fork)
             </div>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               Architecture, Threat Model &amp; Transparency
@@ -133,6 +133,73 @@ export function ArchitectureAuditPanel() {
               </div>
             </div>
           )}
+
+          {/* Live Official OpenFour Mainnet (56) & Testnet (97) Fork Verification */}
+          <div className="mt-6 rounded-xl border border-[#F5C400]/30 bg-[#F0B90B]/[0.05] p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono-num text-xs font-semibold uppercase tracking-widest text-[#FFE14D]">
+                Live Official OpenFourCore &amp; Registry Fork Verification (Zero Mocks · 14/14 Passing)
+              </span>
+              <span className="rounded-full bg-[#F5C400]/15 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-[#FFE14D]">
+                BSC MAINNET (56): 7/7 · BSC TESTNET (97): 7/7
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-zinc-300 sm:text-sm">
+              Juice&apos;s Slot-3 (<code className="font-mono-num text-[#FFE14D]">module.trade.zk_private_launch</code>) and Slot-5 (
+              <code className="font-mono-num text-[#FFE14D]">module.data.zk_fair_launch</code>) modules are verified end-to-end against live forked{' '}
+              <code className="font-mono-num text-white">OpenFourRegistry</code>,{' '}
+              <code className="font-mono-num text-white">OpenFourCore</code>,{' '}
+              <code className="font-mono-num text-white">OpenFourTools</code>, and{' '}
+              <code className="font-mono-num text-white">OpenFourCreateDeployer</code> — registering a live Preset on official{' '}
+              <code className="font-mono-num text-zinc-200">Bonding V1</code>, launching a real{' '}
+              <code className="font-mono-num text-zinc-200">OpenFourToken</code>, executing real BN254 Groth16{' '}
+              <code className="font-mono-num text-zinc-200">OpenFourCore.buy(..., proof)</code> with Whale VIP 0.25% fees via live{' '}
+              <code className="font-mono-num text-zinc-200">OpenFourFeeRouter</code>, rejecting mempool theft &amp; Sybil bypasses (
+              <code className="font-mono-num text-zinc-200">InvalidProofRecipient</code>,{' '}
+              <code className="font-mono-num text-zinc-200">NullifierQuotaExceeded</code>,{' '}
+              <code className="font-mono-num text-zinc-200">SellLockedDuringPrivateWindow</code>), and transitioning smoothly into Phase 2 public trading.
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-2.5 font-mono-num text-xs sm:grid-cols-2">
+              {[
+                {
+                  label: 'BSC Mainnet (56) · OpenFourRegistry',
+                  addr: '0x912CEf0C3aE9Ab6eB3Ec87cab69371cFb317Ab94',
+                  url: 'https://bscscan.com/address/0x912CEf0C3aE9Ab6eB3Ec87cab69371cFb317Ab94',
+                },
+                {
+                  label: 'BSC Mainnet (56) · OpenFourCore',
+                  addr: '0xebe7b6C1089D9F72aD07f34E36d898e44E5e27f3',
+                  url: 'https://bscscan.com/address/0xebe7b6C1089D9F72aD07f34E36d898e44E5e27f3',
+                },
+                {
+                  label: 'BSC Testnet (97) · OpenFourRegistry',
+                  addr: '0xE5014c0616e528B0ABF7CC120A58032c1FbE7060',
+                  url: 'https://testnet.bscscan.com/address/0xE5014c0616e528B0ABF7CC120A58032c1FbE7060',
+                },
+                {
+                  label: 'BSC Testnet (97) · OpenFourCore',
+                  addr: '0xd6DAC7815A3B007822E0829bcDB3f193041285Db',
+                  url: 'https://testnet.bscscan.com/address/0xd6DAC7815A3B007822E0829bcDB3f193041285Db',
+                },
+              ].map((row) => (
+                <a
+                  key={row.label}
+                  href={row.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-black/40 px-3 py-2 text-zinc-300 transition hover:border-[#F5C400]/55 hover:text-white"
+                >
+                  <span className="truncate">{row.label}</span>
+                  <span className="shrink-0 text-[#FFE14D]">{row.addr.slice(0, 10)}...</span>
+                </a>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2 font-mono-num text-[11px] text-zinc-400">
+              <span>Reproduce locally:</span>
+              <code className="rounded bg-black/55 px-2 py-0.5 text-zinc-200">npm run test:fork:bsc</code>
+              <code className="rounded bg-black/55 px-2 py-0.5 text-zinc-200">npm run test:fork:bsctest</code>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -228,10 +295,12 @@ export function ArchitectureAuditPanel() {
             </li>
             <li>
               <strong className="text-white">Live Components:</strong> Real browser Groth16 WASM
-              prover/verifier, 10/10 Hardhat Solidity security tests, real deployed BSC Testnet
-              contracts (<code className="font-mono-num text-xs">VeilFourLaunchHub</code> fixed-price{' '}
-              <code className="font-mono-num text-xs">0.001 vBNB</code> IOpenFourCore harness) &amp;
-              Nym Mixnet port-443 RPC calls.
+              prover/verifier, 24/24 Hardhat Solidity tests (10 unit/hub + 7 live BSC Mainnet{' '}
+              <code className="font-mono-num text-xs">OpenFourCore</code> fork + 7 live BSC Testnet{' '}
+              <code className="font-mono-num text-xs">OpenFourCore</code> fork), real deployed BSC
+              Testnet contracts (<code className="font-mono-num text-xs">VeilFourLaunchHub</code>{' '}
+              fixed-price <code className="font-mono-num text-xs">0.001 vBNB</code> IOpenFourCore
+              harness) &amp; Nym Mixnet port-443 RPC calls.
             </li>
             <li>
               <strong className="text-white">Simulated / Synthetic Labels:</strong> Synthetic

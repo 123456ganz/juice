@@ -325,7 +325,7 @@ export function AnonymousClubPanel({
                 onChange={(e) => {
                   setClubEpoch(e.target.value);
                   setClubProof(null);
-                  setClaimTxHash(null);
+                  setClaimNotice(null);
                 }}
                 className="w-full rounded-xl border border-white/12 bg-[#0D0D10]/85 px-4 py-3 font-mono-num text-sm text-white outline-none focus:border-[#F5C400]"
               >

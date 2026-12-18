@@ -23,6 +23,61 @@ function loadTestnetPrivateKey() {
   return [];
 }
 
+const FORK_CHAIN = (process.env.FORK_CHAIN || '').toLowerCase();
+
+const BSC_CHAINS_HISTORY = {
+  56: {
+    hardforkHistory: {
+      london: 0,
+      shanghai: 1,
+      cancun: 2,
+    },
+  },
+  97: {
+    hardforkHistory: {
+      london: 0,
+      shanghai: 1,
+      cancun: 2,
+    },
+  },
+};
+
+function buildHardhatNetworkConfig() {
+  if (FORK_CHAIN === 'bsc' || FORK_CHAIN === 'mainnet') {
+    const forkUrl = process.env.BSC_MAINNET_RPC || 'https://bsc-rpc.publicnode.com';
+    const forkBlock = process.env.BSC_MAINNET_FORK_BLOCK
+      ? Number(process.env.BSC_MAINNET_FORK_BLOCK)
+      : undefined;
+    return {
+      chainId: 56,
+      hardfork: 'cancun',
+      chains: BSC_CHAINS_HISTORY,
+      forking: {
+        url: forkUrl,
+        ...(forkBlock ? { blockNumber: forkBlock } : {}),
+      },
+    };
+  }
+  if (FORK_CHAIN === 'bsctest' || FORK_CHAIN === 'testnet') {
+    const forkUrl = process.env.BSC_TESTNET_RPC || 'https://bsc-testnet-rpc.publicnode.com';
+    const forkBlock = process.env.BSC_TESTNET_FORK_BLOCK
+      ? Number(process.env.BSC_TESTNET_FORK_BLOCK)
+      : undefined;
+    return {
+      chainId: 97,
+      hardfork: 'cancun',
+      chains: BSC_CHAINS_HISTORY,
+      forking: {
+        url: forkUrl,
+        ...(forkBlock ? { blockNumber: forkBlock } : {}),
+      },
+    };
+  }
+  return {
+    chainId: 31337,
+  };
+}
+
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
   solidity: {
@@ -35,10 +90,11 @@ module.exports = {
       viaIR: true,
     },
   },
+  mocha: {
+    timeout: 180000,
+  },
   networks: {
-    hardhat: {
-      chainId: 31337,
-    },
+    hardhat: buildHardhatNetworkConfig(),
     bscTestnet: {
       url: process.env.BSC_TESTNET_RPC || 'https://bsc-testnet-rpc.publicnode.com',
       chainId: 97,

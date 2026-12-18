@@ -31,8 +31,8 @@ interface IGroth16EligibilityVerifier {
  * anonymous club pass claims without linking main wallets.
  */
 contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema {
-    bytes8 public constant TAG_ID = bytes8(keccak256("veilfour.customdata.zk_fair_launch"));
-    string public constant TAG_NAME = "VeilFourZKFairLaunch";
+    string public constant TAG_NAME = "module.data.zk_fair_launch";
+    bytes8 public constant TAG_ID = bytes8(keccak256(bytes(TAG_NAME)));
     uint16 public constant MAX_FEE_BPS = 1000; // 10% hard cap prevents honeypot launches
     uint256 public constant SNARK_SCALAR_FIELD =
         21888242871839275222246405745257275088548364400416034343698204186575808495617;
@@ -74,6 +74,7 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
     address public token;
     address public fourCore;
     string public moduleVersion;
+    bytes private _initParams;
     bool public initialized;
 
     address public verifier;
@@ -231,6 +232,7 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
         initialized = true;
         token = token_;
         fourCore = fourCore_;
+        _initParams = params;
         moduleVersion = moduleVersion_;
 
         verifier = cfg.verifier;
@@ -387,6 +389,10 @@ contract ZKPrivacyCustomData is IOpenFourCustomDataModule, IOpenFourModuleSchema
         clubEpochMemberCount[clubEpoch] += 1;
 
         emit AnonymousClubPassClaimed(clubEpoch, nullifierHash, msg.sender, tier);
+    }
+
+    function getInitParams() external view returns (bytes memory) {
+        return _initParams;
     }
 
     function getTierConfig()

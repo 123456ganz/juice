@@ -268,9 +268,9 @@ export default function HomePage() {
         )}
 
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={false}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.35 }}
+          transition={{ duration: 0.25 }}
           className="w-full"
         >
           <div className={activePage === 'overview' ? 'block' : 'hidden'}>

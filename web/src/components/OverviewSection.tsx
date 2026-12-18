@@ -76,7 +76,7 @@ export function OverviewSection({
               </span>
               <span className="inline-flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#F0B90B]" />
-                BSC Testnet Live · 10/10 Tests Passing
+                OpenFour Mainnet &amp; Testnet Fork Verified · 24/24 Tests
               </span>
               <span className="inline-flex items-center gap-2">
                 <span

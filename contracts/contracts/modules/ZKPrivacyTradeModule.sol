@@ -13,6 +13,10 @@ import {
 } from "../openfour/IOpenFourInterfaces.sol";
 import {ZKPrivacyCustomData, IGroth16EligibilityVerifier} from "./ZKPrivacyCustomData.sol";
 
+interface IOpenFourTokenView {
+    function customData() external view returns (address);
+}
+
 /**
  * @title ZKPrivacyTradeModule
  * @notice Custom OpenFour Slot-3 (Trade) module implementing ZK-gated Private Fair Launches
@@ -25,8 +29,8 @@ import {ZKPrivacyCustomData, IGroth16EligibilityVerifier} from "./ZKPrivacyCusto
  *    and NEVER revert inside `evaluate()`.
  */
 contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
-    bytes8 public constant TAG_ID = bytes8(keccak256("veilfour.trade.zk_private_launch"));
-    string public constant TAG_NAME = "VeilFourZKTradeGate";
+    string public constant TAG_NAME = "module.trade.zk_private_launch";
+    bytes8 public constant TAG_ID = bytes8(keccak256(bytes(TAG_NAME)));
 
     // Canonical rejection errors encoded into TradeResult.revertData
     error ProofRequired();
@@ -102,12 +106,12 @@ contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
             return _reject(abi.encodeWithSelector(CustomDataNotConfigured.selector));
         }
 
-        OpenFourTypes.RuntimeConfig memory cfg = IOpenFourCore(fourCore).tokens(ctx.token);
-        if (cfg.customData == address(0)) {
+        address customDataAddr = _resolveCustomData(ctx.token);
+        if (customDataAddr == address(0)) {
             return _reject(abi.encodeWithSelector(CustomDataNotConfigured.selector));
         }
 
-        ZKPrivacyCustomData custom = ZKPrivacyCustomData(cfg.customData);
+        ZKPrivacyCustomData custom = ZKPrivacyCustomData(customDataAddr);
         uint256 windowEnd = custom.privateWindowEnd();
 
         // Phase 2: Public Trading Phase (Private Window ended -> open bonding curve trading)
@@ -200,6 +204,56 @@ contract ZKPrivacyTradeModule is IOpenFourTradeModule, IOpenFourModuleSchema {
 
         // Approved: return ZK-tiered dynamic fee without revealing holder's main wallet or balance
         return _allow(custom.feeRecipient(), feeBps);
+    }
+
+    function _resolveCustomData(address token_) internal view returns (address) {
+        // 1. Canonical OpenFour token getter (matches FairLaunchTradeModule & live OpenFourToken)
+        if (token_.code.length > 0) {
+            (bool okTok, bytes memory tokRet) = token_.staticcall(
+                abi.encodeWithSelector(IOpenFourTokenView.customData.selector)
+            );
+            if (okTok && tokRet.length == 32) {
+                uint256 rawCd = abi.decode(tokRet, (uint256));
+                if (rawCd != 0 && rawCd <= type(uint160).max) {
+                    return address(uint160(rawCd));
+                }
+            }
+        }
+
+        // 2. Low-level staticcall to fourCore.tokens(token_) — never reverts on ABI layout differences
+        (bool okCore, bytes memory coreRet) = fourCore.staticcall(
+            abi.encodeWithSignature("tokens(address)", token_)
+        );
+        if (!okCore || coreRet.length < 20 * 32) {
+            return address(0);
+        }
+
+        uint256 word0;
+        uint256 word4;
+        uint256 word5;
+        uint256 candidate;
+        assembly {
+            word0 := mload(add(coreRet, 32))
+            word4 := mload(add(coreRet, 160)) // index 4: name offset in flat 20-word layout
+            word5 := mload(add(coreRet, 192)) // index 5: name offset in tuple-wrapped layout
+        }
+
+        if (word0 == 0x20 && coreRet.length >= 21 * 32 && word5 == 0x280) {
+            // Tuple-wrapped RuntimeConfig (VeilFourLaunchHub / MockOpenFourCoreHarness): customData is word 16
+            assembly {
+                candidate := mload(add(coreRet, 544))
+            }
+        } else if (word4 == 0x280) {
+            // Live OpenFourCore flat 20-output mapping getter: customData is word 15
+            assembly {
+                candidate := mload(add(coreRet, 512))
+            }
+        } else {
+            return address(0);
+        }
+
+        if (candidate > type(uint160).max) return address(0);
+        return address(uint160(candidate));
     }
 
     function _allow(

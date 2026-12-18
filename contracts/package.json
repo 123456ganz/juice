@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "compile": "hardhat compile",
-    "test": "hardhat test",
+    "test": "hardhat test test/VeilFourModules.test.js test/VeilFourLaunchHub.test.js",
+    "test:fork:bsc": "node -e \"process.env.FORK_CHAIN='bsc'; require('child_process').execSync('npx hardhat test test/openfour.fork.test.js', {stdio:'inherit'})\"",
+    "test:fork:bsctest": "node -e \"process.env.FORK_CHAIN='bsctest'; require('child_process').execSync('npx hardhat test test/openfour.fork.test.js', {stdio:'inherit'})\"",
     "deploy:bsc-testnet": "hardhat run scripts/deploy-bsc-testnet.js --network bscTestnet"
   },
   "devDependencies": {
