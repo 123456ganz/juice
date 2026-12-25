@@ -42,3 +42,7 @@ interface IOpenFourCustomDataModule is ITagDescriptor {
     function afterHook(OpenFourTypes.TradeHookContext calldata ctx) external;
     function onMigrate(OpenFourTypes.MigrateHookContext calldata ctx) external;
 }
+
+interface IOpenFourPresetValidator {
+    function validate(uint256 presetId, OpenFourTypes.TokenInitParams calldata params) external view;
+}

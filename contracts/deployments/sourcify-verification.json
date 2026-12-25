@@ -1,0 +1,62 @@
+{
+  "chainId": 97,
+  "verifiedAt": "2026-12-25T12:43:13.031Z",
+  "verifiedCount": 6,
+  "totalCount": 6,
+  "contracts": [
+    {
+      "name": "VeilQuoteToken (vBNB)",
+      "address": "0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B",
+      "contract": "contracts/tokens/VeilQuoteToken.sol:VeilQuoteToken",
+      "ok": true,
+      "match": "already_verified",
+      "sourcifyUrl": "https://repo.sourcify.dev/97/0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B",
+      "bscScanUrl": "https://testnet.bscscan.com/address/0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B"
+    },
+    {
+      "name": "Groth16EligibilityVerifier",
+      "address": "0xF6237eEd02f234cb2Fcf1aF410cC75096940f048",
+      "contract": "contracts/zk/Groth16EligibilityVerifier.sol:Groth16EligibilityVerifier",
+      "ok": true,
+      "match": "already_verified",
+      "sourcifyUrl": "https://repo.sourcify.dev/97/0xF6237eEd02f234cb2Fcf1aF410cC75096940f048",
+      "bscScanUrl": "https://testnet.bscscan.com/address/0xF6237eEd02f234cb2Fcf1aF410cC75096940f048"
+    },
+    {
+      "name": "VeilFourLaunchHub",
+      "address": "0xf007fC31b811D81822084432a29729B11FAE7391",
+      "contract": "contracts/harness/VeilFourLaunchHub.sol:VeilFourLaunchHub",
+      "ok": true,
+      "match": "already_verified",
+      "sourcifyUrl": "https://repo.sourcify.dev/97/0xf007fC31b811D81822084432a29729B11FAE7391",
+      "bscScanUrl": "https://testnet.bscscan.com/address/0xf007fC31b811D81822084432a29729B11FAE7391"
+    },
+    {
+      "name": "VeilMemeToken (Flagship v4STK)",
+      "address": "0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138",
+      "contract": "contracts/tokens/VeilMemeToken.sol:VeilMemeToken",
+      "ok": true,
+      "match": "exact_match",
+      "sourcifyUrl": "https://repo.sourcify.dev/97/0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138",
+      "bscScanUrl": "https://testnet.bscscan.com/address/0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138"
+    },
+    {
+      "name": "ZKPrivacyTradeModule (Impl)",
+      "address": "0x1320aD2a23F95d63a2754AbE4D39f9abB3f676E9",
+      "contract": "contracts/modules/ZKPrivacyTradeModule.sol:ZKPrivacyTradeModule",
+      "ok": true,
+      "match": "already_verified",
+      "sourcifyUrl": "https://repo.sourcify.dev/97/0x1320aD2a23F95d63a2754AbE4D39f9abB3f676E9",
+      "bscScanUrl": "https://testnet.bscscan.com/address/0x1320aD2a23F95d63a2754AbE4D39f9abB3f676E9"
+    },
+    {
+      "name": "ZKPrivacyCustomData (Impl)",
+      "address": "0x2D9C54ab192C0A985BFA3736f0Acc3eBdAbD9e08",
+      "contract": "contracts/modules/ZKPrivacyCustomData.sol:ZKPrivacyCustomData",
+      "ok": true,
+      "match": "already_verified",
+      "sourcifyUrl": "https://repo.sourcify.dev/97/0x2D9C54ab192C0A985BFA3736f0Acc3eBdAbD9e08",
+      "bscScanUrl": "https://testnet.bscscan.com/address/0x2D9C54ab192C0A985BFA3736f0Acc3eBdAbD9e08"
+    }
+  ]
+}

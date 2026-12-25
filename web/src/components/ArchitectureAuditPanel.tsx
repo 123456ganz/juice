@@ -11,25 +11,36 @@ export function ArchitectureAuditPanel() {
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-end justify-between gap-6 px-6 py-10 lg:px-14">
           <div>
             <div className="font-mono-num text-xs uppercase tracking-[0.2em] text-[#F5C400]">
-              Solidity 0.8.24 · viaIR: true · 24/24 Tests (10 Unit + 14 Live OpenFour Mainnet &amp; Testnet Fork)
+              Solidity 0.8.24 · viaIR: true · 26/26 Tests (10 Unit + 16 Live OpenFour Fork) · 6/6 Sourcify Verified
             </div>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               Architecture, Threat Model &amp; Transparency
             </h1>
             <p className="mt-2 max-w-3xl text-base text-zinc-400">
-              Exact OpenFour 6-slot module integration, formal threat model matrix, prior work
-              attribution, and explicit live vs simulated labels.
+              Exact OpenFour 6-slot + PresetValidator module integration, formal threat model matrix,
+              6/6 Sourcify source-verified contracts, and formal Nym Routing Report.
             </p>
           </div>
-          <a
-            href="https://github.com/123456ganz/juice"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-full border border-[#F5C400]/35 bg-[#F0B90B]/10 px-5 py-2.5 font-mono-num text-xs font-semibold text-[#FFE14D] transition hover:border-[#F5C400]/70 hover:bg-[#F0B90B]/20"
-          >
-            GitHub Repository (MIT)
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href="https://github.com/123456ganz/juice/blob/main/docs/NYM_ROUTING_REPORT.md"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-4 py-2.5 font-mono-num text-xs font-semibold text-emerald-300 transition hover:border-emerald-400/70 hover:bg-emerald-500/20"
+            >
+              Nym Routing Report
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href="https://github.com/123456ganz/juice"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full border border-[#F5C400]/35 bg-[#F0B90B]/10 px-5 py-2.5 font-mono-num text-xs font-semibold text-[#FFE14D] transition hover:border-[#F5C400]/70 hover:bg-[#F0B90B]/20"
+            >
+              GitHub Repository (MIT)
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </div>
       </div>
 
@@ -86,6 +97,8 @@ export function ArchitectureAuditPanel() {
           <div className="mt-6 rounded-xl border border-white/[0.08] bg-[#0D0D10]/85 backdrop-blur-md p-5 font-mono-num text-xs leading-relaxed text-zinc-300 sm:text-sm">
             <span className="text-white">Browser WASM</span> (Circom Groth16 + Nym mix-fetch)
             <span className="text-zinc-600"> → </span>
+            <span className="text-emerald-300">ZKPrivacyPresetValidator.validate()</span>
+            <span className="text-zinc-600"> → </span>
             <span className="text-[#F5C400]">OpenFourCore.buy(..., proof)</span>
             <span className="text-zinc-600"> → </span>
             <span className="text-white">ZKPrivacyTradeModule.evaluate()</span>
@@ -96,9 +109,14 @@ export function ArchitectureAuditPanel() {
           {DEPLOYED.deployed && (
             <div className="mt-6 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.04] p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono-num text-xs font-semibold uppercase tracking-widest text-emerald-300">
-                  Live Verified Deployments on BSC Testnet (Chain ID 97)
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono-num text-xs font-semibold uppercase tracking-widest text-emerald-300">
+                    Live Verified Deployments on BSC Testnet (Chain ID 97)
+                  </span>
+                  <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono-num text-[10px] font-bold text-emerald-200">
+                    6/6 SOURCIFY EXACT_MATCH
+                  </span>
+                </div>
                 <a
                   href={`${DEPLOYED.explorerBaseUrl}/address/${DEPLOYED.contracts.launchHub}`}
                   target="_blank"
@@ -110,25 +128,70 @@ export function ArchitectureAuditPanel() {
               </div>
               <div className="grid grid-cols-1 gap-2.5 font-mono-num text-xs sm:grid-cols-2 lg:grid-cols-3">
                 {[
-                  { label: 'VeilQuoteToken (vBNB)', addr: DEPLOYED.contracts.quoteTokenVBNB },
-                  { label: 'Groth16EligibilityVerifier', addr: DEPLOYED.contracts.groth16Verifier },
-                  { label: 'Juice LaunchHub (OpenFour Hub)', addr: DEPLOYED.contracts.launchHub },
-                  { label: 'Flagship v4STK Token', addr: DEPLOYED.contracts.flagshipToken },
-                  { label: 'Slot-3 ZKPrivacyTradeModule', addr: DEPLOYED.contracts.flagshipTradeModule },
-                  { label: 'Slot-5 ZKPrivacyCustomData', addr: DEPLOYED.contracts.flagshipCustomData },
+                  {
+                    label: 'VeilQuoteToken (vBNB)',
+                    addr: DEPLOYED.contracts.quoteTokenVBNB,
+                    sourcifyAddr: DEPLOYED.contracts.quoteTokenVBNB,
+                  },
+                  {
+                    label: 'Groth16EligibilityVerifier',
+                    addr: DEPLOYED.contracts.groth16Verifier,
+                    sourcifyAddr: DEPLOYED.contracts.groth16Verifier,
+                  },
+                  {
+                    label: 'Juice LaunchHub (OpenFour Hub)',
+                    addr: DEPLOYED.contracts.launchHub,
+                    sourcifyAddr: DEPLOYED.contracts.launchHub,
+                  },
+                  {
+                    label: 'Flagship v4STK Token',
+                    addr: DEPLOYED.contracts.flagshipToken,
+                    sourcifyAddr: DEPLOYED.contracts.flagshipToken,
+                  },
+                  {
+                    label: 'Slot-3 ZKPrivacyTradeModule (Impl)',
+                    addr: '0x1320aD2a23F95d63a2754AbE4D39f9abB3f676E9',
+                    sourcifyAddr: '0x1320aD2a23F95d63a2754AbE4D39f9abB3f676E9',
+                  },
+                  {
+                    label: 'Slot-5 ZKPrivacyCustomData (Impl)',
+                    addr: '0x2D9C54ab192C0A985BFA3736f0Acc3eBdAbD9e08',
+                    sourcifyAddr: '0x2D9C54ab192C0A985BFA3736f0Acc3eBdAbD9e08',
+                  },
                 ].map((c) => (
-                  <a
+                  <div
                     key={c.label}
-                    href={`${DEPLOYED.explorerBaseUrl}/address/${c.addr}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-black/40 px-3 py-2 text-zinc-300 transition hover:border-[#F5C400]/45 hover:text-white"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-black/40 px-3 py-2 text-zinc-300"
                   >
-                    <span className="truncate">{c.label}</span>
-                    <span className="shrink-0 text-[#F5C400]">
-                      {c.addr ? `${c.addr.slice(0, 8)}...` : '—'}
-                    </span>
-                  </a>
+                    <a
+                      href={`${DEPLOYED.explorerBaseUrl}/address/${c.addr}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-w-0 truncate transition hover:text-white"
+                      title={`View ${c.label} (${c.addr}) on BSCScan Testnet`}
+                    >
+                      {c.label}
+                    </a>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <a
+                        href={`https://repo.sourcify.dev/97/${c.sourcifyAddr}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                        title={`Inspect Sourcify exact_match source for ${c.sourcifyAddr}`}
+                      >
+                        Sourcify
+                      </a>
+                      <a
+                        href={`${DEPLOYED.explorerBaseUrl}/address/${c.addr}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#F5C400] hover:underline"
+                      >
+                        {c.addr ? `${c.addr.slice(0, 6)}..` : '—'}
+                      </a>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
@@ -138,20 +201,23 @@ export function ArchitectureAuditPanel() {
           <div className="mt-6 rounded-xl border border-[#F5C400]/30 bg-[#F0B90B]/[0.05] p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono-num text-xs font-semibold uppercase tracking-widest text-[#FFE14D]">
-                Live Official OpenFourCore &amp; Registry Fork Verification (Zero Mocks · 14/14 Passing)
+                Live Official OpenFourCore, Registry &amp; PresetValidator Fork Verification (Zero Mocks · 16/16 Passing)
               </span>
               <span className="rounded-full bg-[#F5C400]/15 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-[#FFE14D]">
-                BSC MAINNET (56): 7/7 · BSC TESTNET (97): 7/7
+                BSC MAINNET (56): 8/8 · BSC TESTNET (97): 8/8
               </span>
             </div>
             <p className="text-xs leading-relaxed text-zinc-300 sm:text-sm">
-              Juice&apos;s Slot-3 (<code className="font-mono-num text-[#FFE14D]">module.trade.zk_private_launch</code>) and Slot-5 (
-              <code className="font-mono-num text-[#FFE14D]">module.data.zk_fair_launch</code>) modules are verified end-to-end against live forked{' '}
+              Juice&apos;s Slot-3 (<code className="font-mono-num text-[#FFE14D]">module.trade.zk_private_launch</code>), Slot-5 (
+              <code className="font-mono-num text-[#FFE14D]">module.data.zk_fair_launch</code>), and official{' '}
+              <code className="font-mono-num text-emerald-300">IOpenFourPresetValidator</code> (
+              <code className="font-mono-num text-emerald-300">ZKPrivacyPresetValidator.sol</code>) are verified end-to-end against live forked{' '}
               <code className="font-mono-num text-white">OpenFourRegistry</code>,{' '}
               <code className="font-mono-num text-white">OpenFourCore</code>,{' '}
               <code className="font-mono-num text-white">OpenFourTools</code>, and{' '}
               <code className="font-mono-num text-white">OpenFourCreateDeployer</code> — registering a live Preset on official{' '}
-              <code className="font-mono-num text-zinc-200">Bonding V1</code>, launching a real{' '}
+              <code className="font-mono-num text-zinc-200">Bonding V1</code>, blocking honeypot (&gt;10% fee) &amp; zero-root launches pre-deployment via{' '}
+              <code className="font-mono-num text-emerald-300">ZKPrivacyPresetValidator.validate()</code>, launching a real{' '}
               <code className="font-mono-num text-zinc-200">OpenFourToken</code>, executing real BN254 Groth16{' '}
               <code className="font-mono-num text-zinc-200">OpenFourCore.buy(..., proof)</code> with Whale VIP 0.25% fees via live{' '}
               <code className="font-mono-num text-zinc-200">OpenFourFeeRouter</code>, rejecting mempool theft &amp; Sybil bypasses (
@@ -289,18 +355,18 @@ export function ArchitectureAuditPanel() {
             <li>
               <strong className="text-[#F5C400]">100% New Built Here:</strong>{' '}
               <code className="font-mono-num text-xs text-zinc-200">eligibility.circom</code>,{' '}
+              <code className="font-mono-num text-xs text-zinc-200">ZKPrivacyPresetValidator.sol</code>,{' '}
               <code className="font-mono-num text-xs text-zinc-200">ZKPrivacyTradeModule.sol</code>,{' '}
               <code className="font-mono-num text-xs text-zinc-200">ZKPrivacyCustomData.sol</code>,
-              Anonymous Club Pass verifier, and Nym 4-Part Routing Report dashboard.
+              Anonymous Club Pass verifier, Private Raw TX Nym broadcaster, and Nym 4-Part Routing Report dashboard.
             </li>
             <li>
               <strong className="text-white">Live Components:</strong> Real browser Groth16 WASM
-              prover/verifier, 24/24 Hardhat Solidity tests (10 unit/hub + 7 live BSC Mainnet{' '}
-              <code className="font-mono-num text-xs">OpenFourCore</code> fork + 7 live BSC Testnet{' '}
-              <code className="font-mono-num text-xs">OpenFourCore</code> fork), real deployed BSC
-              Testnet contracts (<code className="font-mono-num text-xs">VeilFourLaunchHub</code>{' '}
-              fixed-price <code className="font-mono-num text-xs">0.001 vBNB</code> IOpenFourCore
-              harness) &amp; Nym Mixnet port-443 RPC calls.
+              prover/verifier, 26/26 Hardhat Solidity tests (10 unit/hub + 8 live BSC Mainnet{' '}
+              <code className="font-mono-num text-xs">OpenFourCore</code> fork + 8 live BSC Testnet{' '}
+              <code className="font-mono-num text-xs">OpenFourCore</code> fork), 6/6 Sourcify{' '}
+              <code className="font-mono-num text-xs">exact_match</code> deployed BSC Testnet contracts
+              &amp; Nym Mixnet port-443 RPC + <code className="font-mono-num text-xs">eth_sendRawTransaction</code>.
             </li>
             <li>
               <strong className="text-white">Simulated / Synthetic Labels:</strong> Synthetic

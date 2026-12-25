@@ -1,6 +1,15 @@
 'use client';
 
-import { createPublicClient, formatEther, formatGwei, http, isAddress, parseAbi } from 'viem';
+import {
+  createPublicClient,
+  encodeFunctionData,
+  formatEther,
+  formatGwei,
+  http,
+  isAddress,
+  parseAbi,
+} from 'viem';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { bscTestnet } from 'viem/chains';
 import { DEPLOYED } from './bscOnChain';
 
@@ -110,7 +119,13 @@ export interface MultiVectorLeakResult {
   summary: string;
 }
 
-export type PrivateNymRpcAction = 'whale_balance' | 'v4stk_stats' | 'openfour_code' | 'latest_block';
+export type PrivateNymRpcAction =
+  | 'whale_balance'
+  | 'v4stk_stats'
+  | 'openfour_code'
+  | 'latest_block'
+  | 'sign_faucet_dryrun'
+  | 'broadcast_raw_tx';
 
 export interface PrivateNymRpcResult {
   ok: boolean;
@@ -770,6 +785,55 @@ export async function executePrivateNymRpc(
       }
 
       // latest_block (sequential keep-alive reuse)
+      if (action === 'sign_faucet_dryrun') {
+        const quoteAddr = DEPLOYED.contracts.quoteTokenVBNB as `0x${string}`;
+        const ephemeralKey = generatePrivateKey();
+        const burner = privateKeyToAccount(ephemeralKey);
+        const callData = encodeFunctionData({
+          abi: parseAbi(['function claimFaucet() returns (uint256)']),
+          functionName: 'claimFaucet',
+        });
+        const [gasEst, gasPrice] = await Promise.all([
+          client.estimateGas({ account: burner.address, to: quoteAddr, data: callData }),
+          client.getGasPrice(),
+        ]);
+        const signedRawTx = await burner.signTransaction({
+          type: 'legacy',
+          chainId: 97,
+          nonce: 0,
+          gas: gasEst,
+          gasPrice,
+          to: quoteAddr,
+          data: callData,
+          value: 0n,
+        });
+        const latencyMs = Math.round(performance.now() - t0);
+        return {
+          ok: true,
+          action,
+          actionLabel: 'Sign Local Burner TX & Dry-Run via Nym',
+          rpcMethod: 'eth_estimateGas + eth_gasPrice + local EIP-155 sign',
+          latencyMs,
+          summary: `Signed vBNB.claimFaucet() for fresh burner ${burner.address.slice(0, 8)}...${burner.address.slice(-6)} · Est. ${gasEst.toString()} gas (0% IP leak)`,
+          rawJson: JSON.stringify(
+            {
+              route: 'Browser Local Keygen/Sign -> Nym 3-Hop Sphinx -> BSC Testnet :443',
+              clientIpExposedToRpc: false,
+              ephemeralBurner: burner.address,
+              targetContract: quoteAddr,
+              method: 'claimFaucet()',
+              estimatedGas: gasEst.toString(),
+              gasPriceGwei: Number(formatGwei(gasPrice)).toFixed(3),
+              signedRawTxPreview: `${signedRawTx.slice(0, 66)}... (${(signedRawTx.length - 2) / 2} bytes)`,
+              latencyMs,
+            },
+            null,
+            2
+          ),
+          timestamp,
+        };
+      }
+
       const blockNum = await client.getBlockNumber();
       const gasPrice = await client.getGasPrice();
       const latencyMs = Math.round(performance.now() - t0);
@@ -907,6 +971,129 @@ export async function runBscThreeFlowBenchmark(): Promise<FlowLatencyRow[]> {
 
     return rows;
   });
+}
+
+/**
+ * Broadcasts a pre-signed raw EVM transaction (0x...) via `eth_sendRawTransaction`
+ * strictly over @nymproject/mix-fetch (3-hop Sphinx -> IPR -> BSC Testnet :443).
+ * Never exposes the client IP address to the BSC RPC provider.
+ */
+export async function broadcastRawSignedTxOverNym(
+  rawSignedTxHex: string
+): Promise<PrivateNymRpcResult> {
+  const cleaned = rawSignedTxHex.trim();
+  const timestamp = new Date().toLocaleTimeString();
+  if (!/^0x[0-9a-fA-F]{20,}$/.test(cleaned)) {
+    return {
+      ok: false,
+      action: 'broadcast_raw_tx',
+      actionLabel: 'Private Raw TX Broadcast (eth_sendRawTransaction)',
+      rpcMethod: 'eth_sendRawTransaction (via Nym)',
+      latencyMs: 0,
+      summary: 'Invalid raw signed transaction hex.',
+      rawJson: '',
+      timestamp,
+      error: 'Enter a valid 0x-prefixed RLP-encoded signed BSC Testnet transaction.',
+    };
+  }
+
+  return enqueueMixTask(async () => {
+    const t0 = performance.now();
+    try {
+      await ensureMixTunnel();
+      await assertTunnelHealthy();
+      const { mixFetch } = await import('@nymproject/mix-fetch');
+
+      const client = createPublicClient({
+        chain: bscTestnet,
+        transport: http(BSC_TESTNET_RPC_443, {
+          fetchFn: mixFetch as unknown as typeof fetch,
+          timeout: 28_000,
+          retryCount: 0,
+        }),
+      });
+
+      const txHash = await client.sendRawTransaction({
+        serializedTransaction: cleaned as `0x${string}`,
+      });
+      const latencyMs = Math.round(performance.now() - t0);
+      return {
+        ok: true,
+        action: 'broadcast_raw_tx',
+        actionLabel: 'Private Raw TX Broadcast (eth_sendRawTransaction)',
+        rpcMethod: 'eth_sendRawTransaction (via Nym 3-Hop)',
+        latencyMs,
+        summary: `Broadcasted TX ${txHash.slice(0, 14)}...${txHash.slice(-8)} via Nym Mixnet (0% IP exposure)`,
+        rawJson: JSON.stringify(
+          {
+            route: 'Nym 3-Hop Sphinx Mixnet -> IPR Exit -> BSC Testnet :443',
+            clientIpExposedToRpc: false,
+            rpcMethod: 'eth_sendRawTransaction',
+            txHash,
+            bscScanUrl: `https://testnet.bscscan.com/tx/${txHash}`,
+            latencyMs,
+          },
+          null,
+          2
+        ),
+        timestamp,
+      };
+    } catch (err) {
+      const failed = isTunnelFailedError(err);
+      return {
+        ok: false,
+        action: 'broadcast_raw_tx',
+        actionLabel: 'Private Raw TX Broadcast (eth_sendRawTransaction)',
+        rpcMethod: 'eth_sendRawTransaction (via Nym 3-Hop)',
+        latencyMs: Math.round(performance.now() - t0),
+        summary: failed
+          ? 'Nym exit node went silent (ExitSilent).'
+          : 'RPC node rejected raw signed transaction (check nonce/gas/signature).',
+        rawJson: '',
+        timestamp,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  });
+}
+
+export function buildJsonRoutingReport(params: {
+  setupMs: number | null;
+  ipEcho: IpEchoResult | null;
+  leakSuite: MultiVectorLeakResult | null;
+  flows: FlowLatencyRow[];
+  rpcHistory?: PrivateNymRpcResult[];
+}): string {
+  return JSON.stringify(
+    {
+      schema: 'juice-nym-routing-evidence/v1',
+      generatedAt: new Date().toISOString(),
+      app: 'https://juicebnb.xyz',
+      repo: 'https://github.com/123456ganz/juice',
+      nymSdk: '@nymproject/mix-fetch@3.1.2',
+      activeIpr: getActiveIprLabel(),
+      targetRpc443: BSC_TESTNET_RPC_443,
+      coldSetupMs: params.setupMs,
+      part1_outboundInventory: [
+        { destination: `${BSC_TESTNET_RPC_443}:443`, route: 'mixnet', purpose: 'BSC Testnet & OpenFour JSON-RPC reads and eth_sendRawTransaction' },
+        { destination: 'api.ipify.org / icanhazip.com', route: 'mixnet+baseline', purpose: 'Positive source-IP divergence proof only' },
+        { destination: 'validator.nymtech.net:443', route: 'clearnet_mandatory', purpose: 'Nym topology & IPR exit discovery bootstrap' },
+        { destination: 'wss://<nym-entry-gateway>:9001', route: 'clearnet_mandatory', purpose: 'Encrypted Sphinx packet ingress tunnel' },
+        { destination: '/api/bsc-chain & /api/verify-defense', route: 'server_proxy', purpose: 'Same-origin public market indexing (keeps browser CSP strict)' },
+      ],
+      part2_positiveIpProof: params.ipEcho,
+      part3_antiBypassEnforcement: {
+        strictZeroRpcCspHeader: true,
+        routedRpcOmittedFromConnectSrc: true,
+        runtimeLeakGuardVectors: params.leakSuite?.checks ?? [],
+        allVectorsBlocked: params.leakSuite?.allBlocked ?? false,
+      },
+      part4_bscTestnetFlows: params.flows,
+      interactivePrivateRpcLogCount: params.rpcHistory?.length ?? 0,
+    },
+    null,
+    2
+  );
 }
 
 export function buildMarkdownRoutingReport(params: {

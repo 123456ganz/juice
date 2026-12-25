@@ -18,9 +18,12 @@ import {
   RefreshCw,
   Lock,
   Sparkles,
+  Send,
 } from 'lucide-react';
 import {
   BSC_TESTNET_RPC_443,
+  broadcastRawSignedTxOverNym,
+  buildJsonRoutingReport,
   buildMarkdownRoutingReport,
   ensureMixTunnel,
   executePrivateNymRpc,
@@ -79,6 +82,7 @@ export function NymRoutingPanel({
   );
   const [rpcLoading, setRpcLoading] = useState<PrivateNymRpcAction | null>(null);
   const [rpcHistory, setRpcHistory] = useState<PrivateNymRpcResult[]>([]);
+  const [rawSignedTxInput, setRawSignedTxInput] = useState<string>('');
 
   const [copiedReport, setCopiedReport] = useState(false);
   const autoStartedRef = useRef(false);
@@ -260,6 +264,48 @@ export function NymRoutingPanel({
     }
   }
 
+  async function handleBroadcastRawTx() {
+    setRpcLoading('broadcast_raw_tx');
+    setTunnelNotice(null);
+    try {
+      if (tunnelStatus !== 'connected') {
+        onTunnelStateChange('connecting', null);
+        const ms = await ensureMixTunnel();
+        onTunnelStateChange('connected', ms);
+      }
+      const res = await broadcastRawSignedTxOverNym(rawSignedTxInput);
+      setRpcHistory((prev) => [res, ...prev].slice(0, 6));
+      if (!res.ok && res.error && isTunnelFailedError(res.error)) {
+        onTunnelStateChange('error', null);
+        setTunnelNotice(toUserNotice(res.error, 'Nym Exit Node Did Not Respond'));
+      }
+    } catch (err) {
+      if (isTunnelFailedError(err)) onTunnelStateChange('error', null);
+      setTunnelNotice(toUserNotice(err, 'Private TX Broadcast Paused'));
+    } finally {
+      setRpcLoading(null);
+    }
+  }
+
+  function handleDownloadJsonEvidence() {
+    const json = buildJsonRoutingReport({
+      setupMs,
+      ipEcho,
+      leakSuite,
+      flows,
+      rpcHistory,
+    });
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'juice-nym-routing-evidence.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function handleCopyReport() {
     const md = buildMarkdownRoutingReport({
       setupMs,
@@ -372,7 +418,15 @@ export function NymRoutingPanel({
               onClick={handleDownloadReport}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-zinc-200 hover:border-[#F5C400]/50 hover:bg-white/10"
             >
-              <Download className="h-4 w-4" /> Export
+              <Download className="h-4 w-4" /> Export .md
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadJsonEvidence}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/[0.08] px-4 py-2.5 text-sm font-medium text-emerald-200 hover:border-emerald-400/60 hover:bg-emerald-500/15"
+            >
+              <Download className="h-4 w-4" /> Evidence .json
             </button>
           </div>
         </div>
@@ -739,9 +793,9 @@ export function NymRoutingPanel({
 
             <div>
               <div className="mb-2.5 font-mono-num text-[11px] uppercase tracking-wider text-zinc-500">
-                1-Click Anonymous Contract Probes (Port 443 over Nym)
+                1-Click Anonymous Contract Probes &amp; Burner Dry-Run (Port 443 over Nym)
               </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {(
                   [
                     {
@@ -758,6 +812,11 @@ export function NymRoutingPanel({
                       id: 'latest_block',
                       label: 'BSC Head & Gas',
                       sub: 'block + gasPrice',
+                    },
+                    {
+                      id: 'sign_faucet_dryrun',
+                      label: 'Sign Burner TX Dry-Run',
+                      sub: 'local EIP-155 + Nym gas',
                     },
                   ] as { id: PrivateNymRpcAction; label: string; sub: string }[]
                 ).map((p) => (
@@ -780,6 +839,39 @@ export function NymRoutingPanel({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.04] p-4">
+              <label className="mb-2 block font-mono-num text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                Private TX Broadcast (eth_sendRawTransaction via Nym 3-Hop)
+              </label>
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                <input
+                  type="text"
+                  value={rawSignedTxInput}
+                  onChange={(e) => setRawSignedTxInput(e.target.value)}
+                  placeholder="0x02f8... paste pre-signed BSC Testnet raw TX hex"
+                  className="flex-1 rounded-xl border border-white/12 bg-[#09090B] px-3.5 py-2.5 font-mono-num text-xs text-white outline-none focus:border-emerald-400"
+                />
+                <button
+                  type="button"
+                  disabled={rpcLoading !== null || !rawSignedTxInput.trim()}
+                  onClick={() => void handleBroadcastRawTx()}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-45"
+                >
+                  {rpcLoading === 'broadcast_raw_tx' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  Broadcast via Nym
+                </button>
+              </div>
+              <p className="mt-2 text-[11px] text-zinc-400">
+                Relays any locally signed raw EVM transaction straight through{' '}
+                <code className="font-mono-num text-zinc-200">@nymproject/mix-fetch</code> to BSC
+                Testnet :443 — zero VPS, zero clearnet IP leak.
+              </p>
             </div>
           </div>
 

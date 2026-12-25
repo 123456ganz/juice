@@ -249,7 +249,7 @@ describeFork(
     let snapshot;
     let registry, core, tools;
     let wbnbAddr, feeRouterAddr;
-    let verifier, tradeImpl, customDataImpl;
+    let verifier, tradeImpl, customDataImpl, presetValidator;
     let authSigner, creator, feeRecipient, freshBuyerA, freshBuyerB, mempoolAttacker, publicTrader;
 
     let juicePresetId;
@@ -373,17 +373,22 @@ describeFork(
       expect(await registry.tagOf(tradeTagId)).to.equal(tradeTag);
       expect(await registry.tagOf(customTagId)).to.equal(customTag);
 
+      // Deploy Juice's official OpenFour PresetValidator wrapping official Bonding V1 validator
+      const PresetVal = await ethers.getContractFactory('ZKPrivacyPresetValidator', creator);
+      presetValidator = await PresetVal.deploy(bondingPreset.validator);
+      await presetValidator.waitForDeployment();
+
       // Upsert live Juice ZK Fair Launch Preset reusing official Bonding V1 Token/Vault/Curve/Migrate
       juicePresetId = 9900001337n;
       await (
         await regAsOwner.upsertPreset({
           id: juicePresetId,
           name: 'Juice ZK Fair Launch V1',
-          description: 'Official Bonding V1 + Juice Slot-3 ZKPrivacyTradeModule + Slot-5 ZKPrivacyCustomData',
+          description: 'Official Bonding V1 + Juice Slot-3 ZKPrivacyTradeModule + Slot-5 ZKPrivacyCustomData + ZKPrivacyPresetValidator',
           version: '1.0.0',
           active: true,
           createEnabled: true,
-          validator: bondingPreset.validator,
+          validator: await presetValidator.getAddress(),
           tokenModuleId: bondingPreset.tokenModuleId,
           vaultModuleId: bondingPreset.vaultModuleId,
           curveModuleId: bondingPreset.curveModuleId,
@@ -802,6 +807,76 @@ describeFork(
           .claimAnonymousClubPass(pA, pB, pC, nullifierHash, 10000, clubEpoch),
         customDataClone,
         'ClubPassAlreadyClaimed'
+      );
+    });
+
+    it('8. blocks honeypot (>10% fee) & zero-root launches pre-deployment via live ZKPrivacyPresetValidator on OpenFourCore.createToken()', async function () {
+      const [tokenSch, vaultSch, curveSch, tradeSch, migrateSch] =
+        await tools.getPresetEncodeSchemas(juicePresetId);
+
+      const now = BigInt(await time.latest());
+      const honeypotConfig = {
+        verifier: await verifier.getAddress(),
+        merkleRoot: BigInt(snapshot.merkleRoot),
+        privateWindowEnd: now + 3600n,
+        launchScope: launchScope + 99n,
+        feeRecipient: feeRecipient.address,
+        tierThresholds: [100n, 1000n, 10000n],
+        tierCaps: [ethers.parseEther('0.5'), ethers.parseEther('1.5'), ethers.parseEther('3.0')],
+        tierFeesBps: [100, 60, 25],
+        publicFeeBps: 2500, // 25% honeypot fee -> MUST be rejected by ZKPrivacyPresetValidator!
+        lockSellInPrivate: true,
+      };
+      const honeypotCustomParams = ethers.AbiCoder.defaultAbiCoder().encode(
+        [
+          'tuple(address verifier, uint256 merkleRoot, uint256 privateWindowEnd, uint256 launchScope, address feeRecipient, uint256[3] tierThresholds, uint256[3] tierCaps, uint16[3] tierFeesBps, uint16 publicFeeBps, bool lockSellInPrivate)',
+        ],
+        [honeypotConfig]
+      );
+
+      const badCreateArgs = ethers.AbiCoder.defaultAbiCoder().encode(
+        [
+          'tuple(uint256 requestId,uint256 presetId,uint256 validTimestamp,uint256 createFee,uint256 presaleQuote,bool antiSniperEnabled,address partner,tuple(string name,string symbol,string tokenUri,uint256 maxSupply,uint256 saleAmount,uint256 raiseAmount,address quoteAsset,bytes32 tokenSalt,bytes tokenParams,bytes vaultParams,bytes curveParams,bytes tradeParams,bytes migrateParams,bytes customDataParams) initParams)',
+        ],
+        [
+          [
+            888000999n + ACTIVE_CFG.chainId,
+            juicePresetId,
+            now + 7200n,
+            0n,
+            0n,
+            false,
+            ethers.ZeroAddress,
+            [
+              'Honeypot Bad Launch',
+              'HONEY',
+              '',
+              ethers.parseEther('1000000000'),
+              ethers.parseEther('800000000'),
+              ethers.parseEther('10'),
+              wbnbAddr,
+              ethers.ZeroHash,
+              encodeDefaultModuleParams(tokenSch),
+              encodeDefaultModuleParams(vaultSch),
+              encodeDefaultModuleParams(curveSch),
+              encodeDefaultModuleParams(tradeSch),
+              encodeDefaultModuleParams(migrateSch),
+              honeypotCustomParams,
+            ],
+          ],
+        ]
+      );
+
+      const sigPayload = ethers.solidityPacked(
+        ['string', 'uint256', 'address', 'bytes32'],
+        ['createOpenFourToken', ACTIVE_CFG.chainId, creator.address, ethers.keccak256(badCreateArgs)]
+      );
+      const signature = await authSigner.signMessage(ethers.getBytes(ethers.keccak256(sigPayload)));
+
+      await expectCustomRevert(
+        core.connect(creator).createToken(badCreateArgs, signature),
+        presetValidator,
+        'ValidatorFeeTooHigh'
       );
     });
   }

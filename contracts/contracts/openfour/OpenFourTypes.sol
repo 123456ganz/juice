@@ -38,6 +38,23 @@ library OpenFourTypes {
         SoldOut
     }
 
+    struct TokenInitParams {
+        string name;
+        string symbol;
+        string tokenUri;
+        uint256 maxSupply;
+        uint256 saleAmount;
+        uint256 raiseAmount;
+        address quoteAsset;
+        bytes32 tokenSalt;
+        bytes tokenParams;
+        bytes vaultParams;
+        bytes curveParams;
+        bytes tradeParams;
+        bytes migrateParams;
+        bytes customDataParams;
+    }
+
     struct RuntimeConfig {
         uint32 version;
         address creator;

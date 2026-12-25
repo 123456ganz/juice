@@ -45,6 +45,7 @@ OpenFourCore / VeilFourLaunchHub.buy(token, amount, maxPay, options, proof)
 
 | OpenFour Slot | Module | Status |
 |---|---|---|
+| **Preset Validator** | **`ZKPrivacyPresetValidator.sol`** | **NEW — Official `IOpenFourPresetValidator` blocking >10% honeypot fees & zero-root launches pre-deployment** |
 | **Slot 0 · Token** | `VeilMemeToken` / OpenFour `bondingV1` | Standard ERC-20 compatible |
 | **Slot 1 · Vault** | OpenFour `bondingV1` Vault | Reused |
 | **Slot 2 · Curve** | OpenFour `bondingV1` Curve | Reused |
@@ -70,36 +71,43 @@ OpenFourCore / VeilFourLaunchHub.buy(token, amount, maxPay, options, proof)
 
 ## 4. Live Verified Deployments & Official OpenFour Fork Proof (BSC Mainnet `56` & Testnet `97`)
 
-### 4.1 Live Official OpenFourCore & OpenFourRegistry Fork Verification (`14/14` Passing, Zero Mocks)
+### 4.1 Live Official OpenFourCore, Registry & PresetValidator Fork Verification (`16/16` Passing, Zero Mocks)
 
-Juice's custom Slot-3 (`ZKPrivacyTradeModule`, tag `module.trade.zk_private_launch`) and Slot-5 (`ZKPrivacyCustomData`, tag `module.data.zk_fair_launch`) modules are verified end-to-end against **real forked official OpenFour production contracts** on both **BSC Mainnet (`56`)** and **BSC Testnet (`97`)** in [`contracts/test/openfour.fork.test.js`](./contracts/test/openfour.fork.test.js):
+Juice's custom Slot-3 (`ZKPrivacyTradeModule`, tag `module.trade.zk_private_launch`), Slot-5 (`ZKPrivacyCustomData`, tag `module.data.zk_fair_launch`), and official `IOpenFourPresetValidator` (`ZKPrivacyPresetValidator.sol`) modules are verified end-to-end against **real forked official OpenFour production contracts** on both **BSC Mainnet (`56`)** and **BSC Testnet (`97`)** in [`contracts/test/openfour.fork.test.js`](./contracts/test/openfour.fork.test.js):
 
 | Chain | Official `OpenFourRegistry` | Official `OpenFourCore` | Fork Result |
 |---|---|---|---|
-| **BSC Mainnet (`56`)** | [`0x912CEf0C3aE9Ab6eB3Ec87cab69371cFb317Ab94`](https://bscscan.com/address/0x912CEf0C3aE9Ab6eB3Ec87cab69371cFb317Ab94) | [`0xebe7b6C1089D9F72aD07f34E36d898e44E5e27f3`](https://bscscan.com/address/0xebe7b6C1089D9F72aD07f34E36d898e44E5e27f3) | **7 / 7 PASS** |
-| **BSC Testnet (`97`)** | [`0xE5014c0616e528B0ABF7CC120A58032c1FbE7060`](https://testnet.bscscan.com/address/0xE5014c0616e528B0ABF7CC120A58032c1FbE7060) | [`0xd6DAC7815A3B007822E0829bcDB3f193041285Db`](https://testnet.bscscan.com/address/0xd6DAC7815A3B007822E0829bcDB3f193041285Db) | **7 / 7 PASS** |
+| **BSC Mainnet (`56`)** | [`0x912CEf0C3aE9Ab6eB3Ec87cab69371cFb317Ab94`](https://bscscan.com/address/0x912CEf0C3aE9Ab6eB3Ec87cab69371cFb317Ab94) | [`0xebe7b6C1089D9F72aD07f34E36d898e44E5e27f3`](https://bscscan.com/address/0xebe7b6C1089D9F72aD07f34E36d898e44E5e27f3) | **8 / 8 PASS** |
+| **BSC Testnet (`97`)** | [`0xE5014c0616e528B0ABF7CC120A58032c1FbE7060`](https://testnet.bscscan.com/address/0xE5014c0616e528B0ABF7CC120A58032c1FbE7060) | [`0xd6DAC7815A3B007822E0829bcDB3f193041285Db`](https://testnet.bscscan.com/address/0xd6DAC7815A3B007822E0829bcDB3f193041285Db) | **8 / 8 PASS** |
 
-Each 7-test fork run exercises the complete zero-mock OpenFour lifecycle:
-1. Registers `ZKPrivacyTradeModule` (Slot-3) & `ZKPrivacyCustomData` (Slot-5) via live `OpenFourRegistry.upsertModule()`, verifies canonical `tagOf(tagId)` indexing, creates a live Preset combining official `Bonding V1` Token/Vault/Curve/Migrate slots, and queries live `OpenFourTools.getPresetEncodeSchemas()`.
+Each 8-test fork run exercises the complete zero-mock OpenFour lifecycle:
+1. Registers `ZKPrivacyTradeModule` (Slot-3) & `ZKPrivacyCustomData` (Slot-5) via live `OpenFourRegistry.upsertModule()`, verifies canonical `tagOf(tagId)` indexing, binds `ZKPrivacyPresetValidator` (`IOpenFourPresetValidator`) onto a live Preset combining official `Bonding V1` Token/Vault/Curve/Migrate slots, and queries live `OpenFourTools.getPresetEncodeSchemas()`.
 2. Launches a real `OpenFourToken` (`1B` maxSupply / `800M` sale / `10 WBNB` raise) via live `OpenFourCore.createToken()` wired to live BeaconProxy Slot-3 & Slot-5 instances.
 3. Executes real BN254 Groth16 `OpenFourTools.estimateBuy()` + `OpenFourCore.buy(..., proof)` with exact Whale VIP `0.25%` (`25 bps`) fee disbursed by live `OpenFourFeeRouter` and `afterHook()` nullifier quota recording.
 4. Blocks mempool proof theft (`InvalidProofRecipient`) and empty proofs (`ProofRequired`) on live `OpenFourCore` (`CoreErrTradeRejected`).
 5. Blocks multi-wallet Sybil cap bypass (`NullifierQuotaExceeded`) across two fresh wallets sharing the same identity nullifier.
 6. Enforces Private Window sell lock (`SellLockedDuringPrivateWindow`), then transitions seamlessly into Phase 2 open public `OpenFourCore.buy()` & `OpenFourCore.sell()`.
 7. Claims an Anonymous Token-Gated Club Pass on the live BeaconProxy `ZKPrivacyCustomData` and rejects double-claims (`ClubPassAlreadyClaimed`).
+8. Blocks malicious honeypot (`>10%` fee) & zero-root launches **pre-deployment** via live `ZKPrivacyPresetValidator.validate()` (`ValidatorFeeTooHigh`) inside `OpenFourCore.createToken()`.
 
-### 4.2 Live Verified Deployments on BNB Smart Chain Testnet (Chain ID `97`)
+### 4.2 Live Verified Deployments on BNB Smart Chain Testnet (Chain ID `97`) — `6/6` Sourcify `exact_match`
 
-Every contract below is deployed live on BSC Testnet (using self-mintable `VeilQuoteToken (vBNB)` with public `claimFaucet()` so judges and users can test freely without scarce tBNB faucet limits):
+Every core contract below is deployed live on BSC Testnet AND independently source-verified (`exact_match`) on **Sourcify** (using self-mintable `VeilQuoteToken (vBNB)` with public `claimFaucet()` so judges and users can test freely without scarce tBNB faucet limits):
 
-| Contract | BSC Testnet Address | BSCScan Testnet |
-|---|---|---|
-| **VeilQuoteToken (`vBNB` Faucet Quote Token)** | `0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B` | [View Contract](https://testnet.bscscan.com/address/0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B) |
-| **Groth16EligibilityVerifier (BN254 Pairing)** | `0xF6237eEd02f234cb2Fcf1aF410cC75096940f048` | [View Contract](https://testnet.bscscan.com/address/0xF6237eEd02f234cb2Fcf1aF410cC75096940f048) |
-| **Juice LaunchHub (`VeilFourLaunchHub`, EIP-1167 Clones)** | `0xf007fC31b811D81822084432a29729B11FAE7391` | [View Contract](https://testnet.bscscan.com/address/0xf007fC31b811D81822084432a29729B11FAE7391) |
-| **Flagship Launch Token (`v4STK`)** | `0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138` | [View Contract](https://testnet.bscscan.com/address/0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138) |
-| **Slot-3 `ZKPrivacyTradeModule` Clone** | `0x6Ea3b3D4Af0D6070Bc9b6b965C2C51Ec8438c45a` | [View Contract](https://testnet.bscscan.com/address/0x6Ea3b3D4Af0D6070Bc9b6b965C2C51Ec8438c45a) |
-| **Slot-5 `ZKPrivacyCustomData` Clone** | `0xAf824477a9cC447a6BA2610DE2F24a1734E4e106` | [View Contract](https://testnet.bscscan.com/address/0xAf824477a9cC447a6BA2610DE2F24a1734E4e106) |
+| Contract | BSC Testnet Address | Sourcify (`exact_match`) | BSCScan Testnet |
+|---|---|---|---|
+| **VeilQuoteToken (`vBNB` Faucet Quote Token)** | `0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B` | [Sourcify Verified](https://repo.sourcify.dev/97/0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B) | [View Contract](https://testnet.bscscan.com/address/0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B) |
+| **Groth16EligibilityVerifier (BN254 Pairing)** | `0xF6237eEd02f234cb2Fcf1aF410cC75096940f048` | [Sourcify Verified](https://repo.sourcify.dev/97/0xF6237eEd02f234cb2Fcf1aF410cC75096940f048) | [View Contract](https://testnet.bscscan.com/address/0xF6237eEd02f234cb2Fcf1aF410cC75096940f048) |
+| **Juice LaunchHub (`VeilFourLaunchHub`, EIP-1167)** | `0xf007fC31b811D81822084432a29729B11FAE7391` | [Sourcify Verified](https://repo.sourcify.dev/97/0xf007fC31b811D81822084432a29729B11FAE7391) | [View Contract](https://testnet.bscscan.com/address/0xf007fC31b811D81822084432a29729B11FAE7391) |
+| **Flagship Launch Token (`v4STK`)** | `0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138` | [Sourcify Verified](https://repo.sourcify.dev/97/0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138) | [View Contract](https://testnet.bscscan.com/address/0x5F4Ea3ce56C6e8a23b4D356f2cfcec285C844138) |
+| **Slot-3 `ZKPrivacyTradeModule` (Impl)** | `0x1320aD2a23F95d63a2754AbE4D39f9abB3f676E9` | [Sourcify Verified](https://repo.sourcify.dev/97/0x1320aD2a23F95d63a2754AbE4D39f9abB3f676E9) | [View Contract](https://testnet.bscscan.com/address/0x1320aD2a23F95d63a2754AbE4D39f9abB3f676E9) |
+| **Slot-5 `ZKPrivacyCustomData` (Impl)** | `0x2D9C54ab192C0A985BFA3736f0Acc3eBdAbD9e08` | [Sourcify Verified](https://repo.sourcify.dev/97/0x2D9C54ab192C0A985BFA3736f0Acc3eBdAbD9e08) | [View Contract](https://testnet.bscscan.com/address/0x2D9C54ab192C0A985BFA3736f0Acc3eBdAbD9e08) |
+
+> Flagship Launch Clones (`v4STK`): Slot-3 TradeModule Clone [`0x6Ea3b3D4...8438c45a`](https://testnet.bscscan.com/address/0x6Ea3b3D4Af0D6070Bc9b6b965C2C51Ec8438c45a) · Slot-5 CustomData Clone [`0xAf824477...34E4e106`](https://testnet.bscscan.com/address/0xAf824477a9cC447a6BA2610DE2F24a1734E4e106)
+
+### 4.3 Formal Nym Mixnet 4-Part Routing Report & Private Raw TX Broadcast
+
+Full network-layer privacy evidence (Part 1 Outbound Inventory, Part 2 Positive Source-IP Proof, Part 3 Strict CSP + 4-Vector Fail-Closed LeakGuard, Part 4 Live Port-443 BSC Testnet Flows + Private `eth_sendRawTransaction` Broadcast over `@nymproject/mix-fetch@3.1.2`) is documented in **[`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md)** and exportable live as Markdown (`.md`) or machine-readable JSON (`juice-nym-routing-evidence.json`) inside the **NYM ROUTING** tab at [https://juicebnb.xyz](https://juicebnb.xyz).
 
 ### Verified Live Groth16 On-Chain Transactions
 - **Create Private Launch (`v4STK`):** [`0x0a21a497...a9155d0562af`](https://testnet.bscscan.com/tx/0x0a21a4973cd8c93324951779906357061df008ff860182ea5d46a9155d0562af)
@@ -117,7 +125,8 @@ Every contract below is deployed live on BSC Testnet (using self-mintable `VeilQ
 ```text
 juice/
 ├── circuits/    # Circom 2.1.6 Groth16 circuit (5-level Poseidon Merkle + GreaterEqThan(64) + recipient binding)
-├── contracts/   # Hardhat (solc 0.8.24, viaIR: true) OpenFour Slot-3/Slot-5 modules, Hub, vBNB & 24/24 tests (10 unit + 14 live Mainnet/Testnet OpenFour fork)
+├── contracts/   # Hardhat (solc 0.8.24, viaIR: true) OpenFour Slot-3/Slot-5 + PresetValidator, Hub, vBNB & 26/26 tests (10 unit + 16 live Mainnet/Testnet OpenFour fork)
+├── docs/        # Formal 4-Part Nym Mixnet Routing Report (docs/NYM_ROUTING_REPORT.md)
 └── web/         # Next.js 15 + Three.js WebGL + TradingView Lightweight Charts + browser snarkjs WASM + Nym mix-fetch
 ```
 
@@ -126,10 +135,10 @@ juice/
 # 1. (Optional) Recompile Circom circuit & export verifier + browser artifacts
 cd circuits && npm install && node scripts/export-artifacts.mjs
 
-# 2. Compile Solidity contracts & run all 10/10 unit tests + 14/14 live OpenFour Mainnet & Testnet fork tests
+# 2. Compile Solidity contracts & run all 10/10 unit tests + 16/16 live OpenFour Mainnet & Testnet fork tests
 cd ../contracts && npm install && npm test
-npm run test:fork:bsc       # 7/7 live BSC Mainnet (56) OpenFourRegistry + OpenFourCore fork tests
-npm run test:fork:bsctest   # 7/7 live BSC Testnet (97) OpenFourRegistry + OpenFourCore fork tests
+npm run test:fork:bsc       # 8/8 live BSC Mainnet (56) OpenFourRegistry + OpenFourCore + PresetValidator fork tests
+npm run test:fork:bsctest   # 8/8 live BSC Testnet (97) OpenFourRegistry + OpenFourCore + PresetValidator fork tests
 
 # 3. Run the web application (Zero VPS — reads live BSC Testnet via /api/bsc-chain & browser Nym mix-fetch)
 cd ../web && npm install && npm run dev
@@ -146,10 +155,10 @@ cd ../web && npm install && npm run dev
 
 ### Prior Work vs What Is New
 - **Prior Work Reused (Attributed):** `OpenFourTypes` & `IOpenFour*` interfaces (`four-meme-community/openfour-docs`), `circomlib` Poseidon & `GreaterEqThan` templates, `snarkjs`, OpenZeppelin `Clones` & `ERC20`, TradingView `lightweight-charts`, and `@nymproject/mix-fetch@3.1.2`.
-- **100% New Built for This Hackathon:** `eligibility.circom`, `ZKPrivacyTradeModule.sol` (non-reverting Slot-3 `evaluate()`), `ZKPrivacyCustomData.sol` (Slot-5 `afterHook()` + Anonymous Club Pass), `VeilFourLaunchHub.sol` + `VeilQuoteToken.sol`, real-time BSC Testnet `/api/bsc-chain` TradingView OHLC terminal, Anonymous Whale Card + third-party JSON verifier, and the 4-Part Nym Routing Report with fail-closed Leak Guard.
+- **100% New Built for This Hackathon:** `eligibility.circom`, `ZKPrivacyPresetValidator.sol` (`IOpenFourPresetValidator`), `ZKPrivacyTradeModule.sol` (non-reverting Slot-3 `evaluate()`), `ZKPrivacyCustomData.sol` (Slot-5 `afterHook()` + Anonymous Club Pass), `VeilFourLaunchHub.sol` + `VeilQuoteToken.sol`, real-time BSC Testnet `/api/bsc-chain` TradingView OHLC terminal, Anonymous Whale Card + third-party JSON verifier, Private Raw TX Nym broadcaster, and the 4-Part Nym Routing Report with fail-closed Leak Guard.
 
 ### Explicit Live vs Simulated / Synthetic Labels
-- **Live Components:** Deployed BSC Testnet smart contracts & 5+ verified on-chain Groth16 transactions; real in-browser Groth16 WASM proving & verification; live TradingView Lightweight Charts OHLCV + `balanceOf()` Holders + BSCScan Trades synced directly from BSC Testnet (`0%` mock listings); 24/24 Hardhat tests (10 unit/hub + 7 live BSC Mainnet `OpenFourCore` fork + 7 live BSC Testnet `OpenFourCore` fork); real `@nymproject/mix-fetch@3.1.2` port-443 RPC routing over Nym Mixnet.
+- **Live Components:** Deployed BSC Testnet smart contracts (`6/6` Sourcify `exact_match`) & 5+ verified on-chain Groth16 transactions; real in-browser Groth16 WASM proving & verification; live TradingView Lightweight Charts OHLCV + `balanceOf()` Holders + BSCScan Trades synced directly from BSC Testnet (`0%` mock listings); 26/26 Hardhat tests (10 unit/hub + 8 live BSC Mainnet `OpenFourCore` fork + 8 live BSC Testnet `OpenFourCore` fork); real `@nymproject/mix-fetch@3.1.2` port-443 RPC & `eth_sendRawTransaction` routing over Nym Mixnet.
 - **Simulated / Synthetic Components:** 4-holder synthetic `4STOCK` Merkle snapshot fixture (`snapshot.json`) representing eligibility tiers without requiring mainnet purchases; single-party dev Powers-of-Tau setup (`pot13`); local `MockOpenFourCoreHarness` used alongside `VeilFourLaunchHub` in unit tests.
 
 ### Known Limitations & Misuse Risks
