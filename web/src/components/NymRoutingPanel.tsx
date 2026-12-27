@@ -19,6 +19,7 @@ import {
   Lock,
   Sparkles,
   Send,
+  ExternalLink,
 } from 'lucide-react';
 import {
   BSC_TESTNET_RPC_443,
@@ -949,6 +950,99 @@ export function NymRoutingPanel({
                 )}
               </div>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* VERIFIED LIVE NYM RAW TX BROADCAST + CHROME DEVTOOLS (CDP) 0-LEAK EVIDENCE */}
+      <div className="w-full border-b border-white/[0.08] bg-emerald-500/[0.025]">
+        <div className="mx-auto w-full max-w-[1440px] px-6 py-10 lg:px-14">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2 font-mono-num text-xs uppercase tracking-widest text-emerald-300">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Verified Live On-Chain Nym Broadcast &amp; CDP 0-Leak Audit</span>
+              </div>
+              <h2 className="mt-1 font-display text-xl font-semibold text-white sm:text-2xl">
+                Real BSC Testnet TX Sent via Nym 3-Hop · 0 Direct Clearnet RPC Packets
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono-num text-xs">
+              <a
+                href="https://testnet.bscscan.com/tx/0x2a1634ec37bca90cf98f507141fa895402bac82bf86b6d3910de7acc974270b6"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1.5 font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+              >
+                BSCScan TX 0x2a1634...70b6 <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href="https://github.com/123456ganz/juice/blob/main/docs/nym-cdp-audit-evidence.json"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200 transition hover:border-[#F5C400]/50 hover:text-[#FFE14D]"
+              >
+                CDP Audit JSON <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href="https://github.com/123456ganz/juice/blob/main/web/scripts/nym-cdp-leak-audit.mjs"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200 transition hover:border-[#F5C400]/50 hover:text-[#FFE14D]"
+              >
+                Reproduce Script <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-emerald-400/30 bg-[#0D0D10]/90 p-4">
+              <div className="font-mono-num text-[10px] uppercase tracking-wider text-zinc-500">
+                Live TX via eth_sendRawTransaction
+              </div>
+              <div className="mt-1.5 font-mono-num text-sm font-bold text-emerald-300">
+                Block #150861988 · SUCCESS
+              </div>
+              <div className="mt-1 font-mono-num text-[11px] text-zinc-400">
+                vBNB.claimFaucet() · 51,875 gas · 877 ms via Nym
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-emerald-400/30 bg-[#0D0D10]/90 p-4">
+              <div className="font-mono-num text-[10px] uppercase tracking-wider text-zinc-500">
+                Nym 3-Hop Exit Proof
+              </div>
+              <div className="mt-1.5 font-mono-num text-sm font-bold text-[#FFE14D]">
+                Exit 185.100.86.127 ≠ Direct
+              </div>
+              <div className="mt-1 font-mono-num text-[11px] text-zinc-400">
+                Cold Sphinx setup 8,665 ms · 0% client IP exposed
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-emerald-400/30 bg-[#0D0D10]/90 p-4">
+              <div className="font-mono-num text-[10px] uppercase tracking-wider text-zinc-500">
+                Chromium CDP Wire Capture
+              </div>
+              <div className="mt-1.5 font-mono-num text-sm font-bold text-emerald-300">
+                0 / 34 Direct BSC RPC Leaks
+              </div>
+              <div className="mt-1 font-mono-num text-[11px] text-zinc-400">
+                0 BSC HTTP · 0 BSC WS · 2 Nym Sphinx WSS
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-emerald-400/30 bg-[#0D0D10]/90 p-4">
+              <div className="font-mono-num text-[10px] uppercase tracking-wider text-zinc-500">
+                Ephemeral Burner Executed
+              </div>
+              <div className="mt-1.5 font-mono-num text-sm font-bold text-white">
+                0xd958...30cd
+              </div>
+              <div className="mt-1 font-mono-num text-[11px] text-zinc-400">
+                Minted 100 vBNB · Reproducible via CDP script
+              </div>
+            </div>
           </div>
         </div>
       </div>

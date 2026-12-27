@@ -105,9 +105,12 @@ Every core contract below is deployed live on BSC Testnet AND independently sour
 
 > Flagship Launch Clones (`v4STK`): Slot-3 TradeModule Clone [`0x6Ea3b3D4...8438c45a`](https://testnet.bscscan.com/address/0x6Ea3b3D4Af0D6070Bc9b6b965C2C51Ec8438c45a) · Slot-5 CustomData Clone [`0xAf824477...34E4e106`](https://testnet.bscscan.com/address/0xAf824477a9cC447a6BA2610DE2F24a1734E4e106)
 
-### 4.3 Formal Nym Mixnet 4-Part Routing Report & Private Raw TX Broadcast
+### 4.3 Formal Nym Mixnet 4-Part Routing Report, Live Raw TX Broadcast & CDP 0-Leak Capture
 
-Full network-layer privacy evidence (Part 1 Outbound Inventory, Part 2 Positive Source-IP Proof, Part 3 Strict CSP + 4-Vector Fail-Closed LeakGuard, Part 4 Live Port-443 BSC Testnet Flows + Private `eth_sendRawTransaction` Broadcast over `@nymproject/mix-fetch@3.1.2`) is documented in **[`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md)** and exportable live as Markdown (`.md`) or machine-readable JSON (`juice-nym-routing-evidence.json`) inside the **NYM ROUTING** tab at [https://juicebnb.xyz](https://juicebnb.xyz).
+Full network-layer privacy evidence (Part 1 Outbound Inventory, Part 2 Positive Source-IP Proof, Part 3 Strict CSP + 4-Vector Fail-Closed LeakGuard, Part 4 Live Port-443 BSC Testnet Flows, and **Part 5 Live `eth_sendRawTransaction` Broadcast + Chromium CDP 0-Leak Wire Audit**) is documented in **[`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md)** and exportable live as Markdown (`.md`) or machine-readable JSON (`juice-nym-routing-evidence.json`) inside the **NYM MIXNET** tab at [https://juicebnb.xyz](https://juicebnb.xyz).
+
+- **Verified Live BSC Testnet TX Broadcasted via Nym 3-Hop (`eth_sendRawTransaction`):** [`0x2a1634ec...74270b6`](https://testnet.bscscan.com/tx/0x2a1634ec37bca90cf98f507141fa895402bac82bf86b6d3910de7acc974270b6) (Block `#150861988`, `51,875` gas, `877 ms` via Nym Exit `185.100.86.127`, `VeilQuoteToken.claimFaucet()` from ephemeral burner `0xd958...30cd`).
+- **Chromium DevTools Protocol (CDP) Wire-Layer Capture ([`docs/nym-cdp-audit-evidence.json`](./docs/nym-cdp-audit-evidence.json)):** **`0 / 34`** direct clearnet BSC RPC HTTP requests & **`0`** direct BSC WebSockets across the entire session (reproducible locally via `cd web && node scripts/nym-cdp-leak-audit.mjs`).
 
 ### Verified Live Groth16 On-Chain Transactions
 - **Create Private Launch (`v4STK`):** [`0x0a21a497...a9155d0562af`](https://testnet.bscscan.com/tx/0x0a21a4973cd8c93324951779906357061df008ff860182ea5d46a9155d0562af)

@@ -1,0 +1,57 @@
+{
+  "schema": "juice-nym-cdp-leak-audit/v1",
+  "capturedAt": "2026-12-27T05:24:07.040Z",
+  "startedAt": "2026-12-27T05:23:22.943Z",
+  "targetUrl": "https://juicebnb.xyz",
+  "nymSdk": "@nymproject/mix-fetch@3.1.2",
+  "verdict": {
+    "zeroDirectBscRpcLeaks": true,
+    "part2SourceIpDivergence": true,
+    "part3FourVectorLeakGuardBlocked": true,
+    "part4ThreeBscFlowsPassed": true,
+    "liveNymRawTxBroadcastConfirmed": true
+  },
+  "nymTelemetry": {
+    "coldSetupMs": 8665,
+    "directIp": "125.164.xxx.xxx (redacted)",
+    "nymExitIp": "185.100.86.127",
+    "broadcastLatencyMs": 877
+  },
+  "liveNymBroadcast": {
+    "rpcMethod": "eth_sendRawTransaction",
+    "route": "Browser Local EIP-155 Sign -> @nymproject/mix-fetch (3-Hop Sphinx) -> Nym IPR -> BSC Testnet :443",
+    "clientIpExposedToRpc": false,
+    "method": "VeilQuoteToken.claimFaucet() (100 vBNB)",
+    "txHash": "0x2a1634ec37bca90cf98f507141fa895402bac82bf86b6d3910de7acc974270b6",
+    "status": "success",
+    "blockNumber": "150861988",
+    "gasUsed": "51875",
+    "from": "0xd958dfb3f95ec728c4732bfc13f68641413a30cd",
+    "to": "0x25fbba7839fce1eeb5b5afbf1dc9cf491862234b",
+    "bscScanUrl": "https://testnet.bscscan.com/tx/0x2a1634ec37bca90cf98f507141fa895402bac82bf86b6d3910de7acc974270b6"
+  },
+  "cdpNetworkAudit": {
+    "totalHttpRequestsObserved": 34,
+    "totalWebSocketsObserved": 2,
+    "directBscRpcSucceededCount": 0,
+    "directBscRpcBlockedCount": 0,
+    "directBscWebSocketsCount": 0,
+    "nymBootstrapRequestsCount": 12,
+    "nymSphinxGatewayWebSocketsCount": 2,
+    "nymSphinxGatewayUrls": [
+      "wss://nym-exit.indonesia.turquoiselab.io:9001/"
+    ],
+    "ipEchoRequestsCount": 1,
+    "sameOriginRequestsCount": 14,
+    "staticFontRequestsCount": 4,
+    "uniqueHostsContacted": [
+      "api.ipify.org",
+      "fonts.googleapis.com",
+      "fonts.gstatic.com",
+      "juicebnb.xyz",
+      "static.cloudflareinsights.com",
+      "validator.nymtech.net"
+    ],
+    "directBscRpcBlockedDetails": []
+  }
+}

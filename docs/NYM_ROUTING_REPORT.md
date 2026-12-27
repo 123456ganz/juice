@@ -65,7 +65,43 @@ All routed BSC Testnet requests use **HTTPS Port 443** (`https://bsc-testnet-rpc
 | **Flow 5 · Private Raw TX Broadcast** | `eth_sendRawTransaction` | `@nymproject/mix-fetch` (3-Hop Sphinx) | Broadcasts any pre-signed BSC Testnet raw TX (`0x...`) straight through Nym IPR with 0% client IP exposure |
 
 ### Reproduce & Export Live Evidence
-1. Open [https://juicebnb.xyz](https://juicebnb.xyz) and click **NYM ROUTING**.
-2. Wait ~15–25s for the automatic 4-Part Audit (`4/4` LeakGuard vectors blocked → Sphinx WASM tunnel connected → Direct vs Exit IP verified → 3 Live BSC Testnet Flows measured).
+1. Open [https://juicebnb.xyz](https://juicebnb.xyz) and click **NYM MIXNET**.
+2. Wait ~10–25s for the automatic 4-Part Audit (`4/4` LeakGuard vectors blocked → Sphinx WASM tunnel connected → Direct vs Exit IP verified → 3 Live BSC Testnet Flows measured).
 3. Click **Sign Burner TX Dry-Run** (or paste a pre-signed raw TX and click **Broadcast via Nym**).
 4. Click **Export .md** or **Evidence .json** to download your live timestamped routing report.
+
+---
+
+## Part 5: Verified Live `eth_sendRawTransaction` Broadcast & Chrome DevTools Protocol (CDP) 0-Leak Audit
+
+To prove end-to-end transactional network privacy at the browser-engine wire layer (not just in-app self-reporting), we ran our zero-dependency Chromium CDP network auditor ([`web/scripts/nym-cdp-leak-audit.mjs`](../web/scripts/nym-cdp-leak-audit.mjs)) against live **`https://juicebnb.xyz`**, capturing every `Network.requestWillBeSent`, `Network.responseReceived`, `Network.loadingFailed`, and `Network.webSocketCreated` event across both the main page and the `smolmix-wasm` Web Worker while broadcasting a real BSC Testnet transaction through `@nymproject/mix-fetch@3.1.2`.
+
+### Live On-Chain Transaction Broadcasted Through Nym 3-Hop Mixnet
+- **BSC Testnet TX Hash:** [`0x2a1634ec37bca90cf98f507141fa895402bac82bf86b6d3910de7acc974270b6`](https://testnet.bscscan.com/tx/0x2a1634ec37bca90cf98f507141fa895402bac82bf86b6d3910de7acc974270b6)
+- **Status / Block / Gas:** `SUCCESS` · Block **`#150861988`** · `51,875` gas
+- **Method:** `VeilQuoteToken.claimFaucet()` (`0x25FbBa7839fce1eeb5B5AFbf1DC9cf491862234B` — minted `100 vBNB`)
+- **Ephemeral Burner:** `0xd958dfb3f95ec728c4732bfc13f68641413a30cd`
+- **Route & Latency:** Browser Local EIP-155 Sign → `@nymproject/mix-fetch@3.1.2` (3-Hop Sphinx) → Nym Exit IP **`185.100.86.127`** → `bsc-testnet-rpc.publicnode.com:443` (**`877 ms`** broadcast latency; cold Sphinx setup **`8,665 ms`**)
+
+### Chromium CDP Network Capture Verdict (`docs/nym-cdp-audit-evidence.json`)
+| CDP Metric | Observed Value | Status |
+|---|---:|---|
+| Total HTTP Requests Captured | `34` | Audited |
+| **Direct BSC RPC HTTP Requests Succeeded** | **`0`** | **PASS (0 Leaks)** |
+| **Direct BSC RPC WebSockets Opened** | **`0`** | **PASS (0 Leaks)** |
+| Encrypted Nym Sphinx Gateway WebSockets (`:9001`) | `2` | Expected (`wss://...:9001`) |
+| Nym Directory Bootstrap (`validator.nymtech.net`) | `12` | Expected (Mandatory) |
+| Part 2 Source IP Divergence (`Direct ≠ 185.100.86.127`) | `true` | **PASS** |
+| Part 3 4-Vector Fail-Closed LeakGuard (`fetch/XHR/WS/Beacon`) | `4/4 Blocked Pre-Wire` | **PASS** |
+| Part 4 3 Live BSC Testnet Port-443 Flows | `3/3 Passed` | **PASS** |
+
+Full raw machine-readable capture: **[`docs/nym-cdp-audit-evidence.json`](./nym-cdp-audit-evidence.json)**.
+
+### Reproduce Locally in 1 Command
+```bash
+# Audit live https://juicebnb.xyz with Chrome DevTools Protocol (zero extra npm installs required)
+cd web && node scripts/nym-cdp-leak-audit.mjs
+
+# Or broadcast your own pre-signed BSC Testnet raw TX over Nym 3-Hop + capture CDP 0-leak proof:
+NYM_RAW_SIGNED_TX=0x... node scripts/nym-cdp-leak-audit.mjs
+```
